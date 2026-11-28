@@ -73,7 +73,7 @@ func Build(doc *outline.Document, src *config.Source) *Plan {
 	}
 	b.fillIndexes()
 	p := &Plan{Files: b.files, Warnings: b.warns}
-	p.Coverage = checkCoverage(doc.SourceText, b.covered)
+	p.Coverage = checkCoverage(doc.SourceText, b.covered, doc.Repeated)
 	for _, f := range b.files {
 		if !f.Index && (p.Largest == nil || f.Tokens > p.Largest.Tokens) {
 			p.Largest = f

@@ -28,6 +28,7 @@ Never fetch or read a whole docs page into context; ask docli for one piece.
    With several sources, name one first: ` + "`docli show <source> <name>`" + `.
    An ambiguous name fails with code ` + "`ambiguous`" + ` and lists the candidates in error.details.
 2. ` + "`docli search <words> --json`" + ` when you do not know the name: title matches first, then content.
+   A question of several words works: sections that have some of the words rank by how many and how rare.
    No match? The reply's ` + "`hint`" + ` lists the pages downloaded; the term may be on a page not added yet.
 3. To browse, read ` + "`.docli/INDEX.md`" + `, then ` + "`.docli/<source>/INDEX.md`" + `: each line has the
    item's kind, token count and a one-line summary. Open only the file you need.

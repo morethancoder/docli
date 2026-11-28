@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/JohannesKaufmann/html-to-markdown/v2/converter"
@@ -229,7 +230,35 @@ func (HTML) Parse(raw *fetch.Raw, src *config.Source) (*outline.Document, error)
 		TitleInContent: inContent,
 		Format:         "html",
 		SourceText:     blockText(root.Nodes),
+		Repeated:       spanText(root),
 	}, nil
+}
+
+// spanText is the text of every table cell that spans rows or columns, once
+// per extra cell it covers: the table plugin mirrors a spanned cell into each
+// of them (SpanBehaviorMirror).
+func spanText(root *goquery.Selection) string {
+	var sb strings.Builder
+	root.Find("td, th").Each(func(_ int, c *goquery.Selection) {
+		extra := min(span(c, "rowspan")*span(c, "colspan")-1, 500) // a bogus huge span must not blow up memory
+		if extra <= 0 {
+			return
+		}
+		text := blockText(c.Nodes)
+		for range extra {
+			sb.WriteString(text)
+			sb.WriteByte('\n')
+		}
+	})
+	return sb.String()
+}
+
+func span(c *goquery.Selection, name string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(c.AttrOr(name, "1")))
+	if err != nil || n < 1 {
+		return 1
+	}
+	return n
 }
 
 func headingLevel(tag string) int {

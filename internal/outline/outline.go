@@ -33,6 +33,10 @@ type Document struct {
 	// SourceText is the plain text of the content region as it was in the
 	// source, used by the coverage check.
 	SourceText string
+	// Repeated is text the conversion writes more than once on purpose (the
+	// extra copies of a table cell that spans rows or columns), so the
+	// coverage check does not call those copies duplicates.
+	Repeated string
 }
 
 // Builder turns a flat stream of headings and content into a tree.

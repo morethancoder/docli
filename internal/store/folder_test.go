@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -295,5 +296,55 @@ func TestSearchRanking(t *testing.T) {
 	// Words apart: the line that holds the most of them, not the first word seen.
 	if apart := ms[3]; apart.Line != 7 || !strings.Contains(apart.Snippet, "on one line") {
 		t.Errorf("a-apart.md: %+v", apart)
+	}
+}
+
+// Issue 4: a query of several words, written the way a question is asked,
+// must not need every word in one section. Hits go by how many of the words
+// a section has and how rare they are; a title or heading beats a mention.
+func TestSearchSomeOfTheWords(t *testing.T) {
+	project := t.TempDir()
+	docs := filepath.Join(project, "docs")
+	writeDoc(t, docs, "a-mention.md", "# Notes\n\nA deploy ran. Later a backup was made, long after the deploy.\n")
+	writeDoc(t, docs, "b-about.md", "# Recovery\n\n## Restore a backup after a failed deploy\n\nSteps.\n")
+	writeDoc(t, docs, "c-rare.md", "# Other\n\nThe deploy failed once; we did restore it.\n")
+	writeDoc(t, docs, "d-one-word.md", "# Unrelated\n\nOnly the deploy is named here.\n")
+	for i := range 6 { // make "deploy" a common word
+		writeDoc(t, docs, fmt.Sprintf("z-filler-%d.md", i), "# Filler\n\nThe deploy log.\n")
+	}
+	st := Open(filepath.Join(project, ".docli"))
+	src := folderSource("pd")
+	if err := st.SaveConfig(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Reindex(src); err != nil {
+		t.Fatal(err)
+	}
+	// No file has "rollback": before, that alone gave 0 hits.
+	ms, err := st.Search("how do I rollback a failed deploy and restore the backup?", "pd", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, m := range ms {
+		order = append(order, m.Origin)
+		if m.By != "words" {
+			t.Errorf("%s: match %q, want words", m.Origin, m.By)
+		}
+	}
+	// b has the words in a heading; c has three of them in text; a has two,
+	// one of them the common "deploy"; d has one word and is left out.
+	if got, want := strings.Join(order, ","), "b-about.md,c-rare.md"; got != want {
+		t.Fatalf("order:\n got %s\nwant %s", got, want)
+	}
+	if got, want := strings.Join(ms[0].Words, ","), "failed,deploy,restore,backup"; got != want {
+		t.Errorf("words: got %s, want %s", got, want)
+	}
+	if ms[0].Line != 3 {
+		t.Errorf("b-about.md should show the heading line 3: %+v", ms[0])
+	}
+	// One word of two is not a hit: a common word alone says nothing.
+	if ms, _ := st.Search("deploy zebra", "pd", 0); len(ms) != 0 {
+		t.Errorf("one word of two matched: %+v", ms)
 	}
 }

@@ -1,10 +1,14 @@
 package plan
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/morethancoder/docli/internal/config"
+	"github.com/morethancoder/docli/internal/parse"
 )
 
 // Regression tests for the gaps the agent field test found (docs/field-test.md).
@@ -63,15 +67,58 @@ func TestCoverageIgnoresMarkupEdges(t *testing.T) {
 		// Round 3: a numbered heading's number is dropped from its file title.
 		{"numbered heading", "### 2. Add a query", "2. Add a query"},
 		{"bold numbered heading", "## **6. Verify**", "6. Verify"},
+		// Issue 2: the page text has the number mid-line, the markdown at a line start.
+		{"bold step number", "Android setup 1. Add the SDK binaries to libs 2. Update build.gradle", "Android setup\n\n**1. Add the SDK binaries** to libs\n\n**2. Update build.gradle**"},
+		// Issue 2: the converter's marker between two lists that touch.
+		{"list end comment", "one two", "1. one\n\n<!--THE END-->\n\n1. two"},
 		{"markdown escape", "one day is 24*60*60 seconds", "one day is 24\\*60\\*60 seconds"},
 	}
 	for _, c := range cases {
-		if cov := checkCoverage(c.source, []string{c.out}); !cov.OK {
+		if cov := checkCoverage(c.source, []string{c.out}, ""); !cov.OK {
 			t.Errorf("%s: %+v", c.name, cov)
 		}
 	}
+	// A number that is no list marker on either side is still counted.
+	if cov := checkCoverage("wait 3 seconds", []string{"wait seconds"}, ""); cov.OK {
+		t.Errorf("lost number not caught: %+v", cov)
+	}
 	// A real loss is still caught.
-	if cov := checkCoverage("alpha beta gamma", []string{"alpha gamma"}); cov.OK || cov.Missing != 1 {
+	if cov := checkCoverage("alpha beta gamma", []string{"alpha gamma"}, ""); cov.OK || cov.Missing != 1 {
 		t.Errorf("lost word not caught: %+v", cov)
+	}
+}
+
+// Issue 1: a cell that spans rows is written into every row it covers. Those
+// copies are not duplicates, but a real duplicate next to them still fails.
+func TestCoverageAllowsSpannedCells(t *testing.T) {
+	const page = `<html><body><main><h1>Tasks</h1><p>` + "%s" + `</p><table>
+<tr><th>Task</th><th>Mode</th></tr>
+<tr><td rowspan="3">Reference-to-video</td><td>Subject</td></tr>
+<tr><td>Motion</td></tr>
+<tr><td>Style</td></tr>
+</table></main></body></html>`
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "span.html"), []byte(strings.Replace(page, "%s", strings.Repeat("Filler text so the page is not empty. ", 12), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := &config.Source{Name: "x", Render: "static", URL: "file://" + filepath.Join(dir, "span.html")}
+	src.Defaults()
+	res, err := parse.Load(context.Background(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Build(res.Doc, src)
+	if !p.Coverage.OK {
+		t.Fatalf("spanned cell counted as duplicate: %+v", p.Coverage)
+	}
+	var body string
+	for _, f := range p.Files {
+		body += f.Body
+	}
+	if n := strings.Count(body, "Reference-to-video"); n != 3 {
+		t.Fatalf("want the cell in all 3 rows, got %d:\n%s", n, body)
+	}
+	if cov := checkCoverage(res.Doc.SourceText, []string{body, "Tasks", "Motion"}, res.Doc.Repeated); cov.OK {
+		t.Errorf("a real duplicate passed: %+v", cov)
 	}
 }

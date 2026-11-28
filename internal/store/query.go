@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/aymanbagabas/go-udiff"
 )
@@ -210,22 +213,26 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 
 // Match is a search result.
 type Match struct {
-	Source  string `json:"source"`
-	Path    string `json:"path"`
-	Title   string `json:"title"`
-	Kind    string `json:"kind"`
-	Tokens  int    `json:"tokens"`
-	By      string `json:"match"` // "name", "content" (the phrase), or "words" (the words, apart)
-	Line    int    `json:"line,omitempty"`
-	Snippet string `json:"snippet,omitempty"`
-	More    []Line `json:"more,omitempty"`   // further matching lines of the same file
-	Origin  string `json:"origin,omitempty"` // folder sources: the real file; line counts in it
+	Source string `json:"source"`
+	Path   string `json:"path"`
+	Title  string `json:"title"`
+	Kind   string `json:"kind"`
+	Tokens int    `json:"tokens"`
+	By     string `json:"match"` // "name", "content" (the phrase), or "words" (some of the words, apart)
+	// Words are the query words a "words" hit has, in query order.
+	Words   []string `json:"words,omitempty"`
+	Line    int      `json:"line,omitempty"`
+	Snippet string   `json:"snippet,omitempty"`
+	More    []Line   `json:"more,omitempty"`   // further matching lines of the same file
+	Origin  string   `json:"origin,omitempty"` // folder sources: the real file; line counts in it
 	score   int
-	count   int // matching lines, to order hits of the same rank
+	weight  float64 // "words" hits: how many of the words, and how rare (higher is better)
+	count   int     // matching lines, to order hits of the same rank
 }
 
 // Search finds files whose name or title matches, then files whose text
-// contains the query (case-insensitive). Name matches rank first.
+// contains the query (case-insensitive), then, for a query of several words,
+// files that have at least two of the words. Name matches rank first.
 func (s *Store) Search(query, source string, limit int) ([]Match, error) {
 	names, err := s.Sources()
 	if err != nil {
@@ -240,6 +247,15 @@ func (s *Store) Search(query, source string, limit int) ([]Match, error) {
 	return s.SearchIn(query, names, limit)
 }
 
+// candidate is a file with no name or phrase hit, kept until every file is
+// read: how rare a word is decides the order of the "words" hits.
+type candidate struct {
+	base  Match
+	title string // lower-case title and path
+	body  string
+	shift int // lines above body in the real file
+}
+
 // SearchIn is Search over the given sources only.
 func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
@@ -247,10 +263,21 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 		return nil, errors.New("empty query")
 	}
 	sq, words := squash(q), strings.Fields(q)
+	terms := queryTerms(words)
 	var out []Match
+	var cands []candidate
+	files, df, phrase := 0, make([]int, len(terms)), false
 	for _, n := range names {
-		m, err := s.Manifest(n)
+		// One manifest read per source: ReadFile and Local would load it
+		// again for every file of a web source.
+		lf, err := s.folder(n)
 		if err != nil {
+			return nil, err
+		}
+		var m *Manifest
+		if lf != nil {
+			m = lf.m
+		} else if m, err = s.diskManifest(n); err != nil {
 			return nil, err
 		}
 		paths := make([]string, 0, len(m.Files))
@@ -263,9 +290,38 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 			if f.Index {
 				continue
 			}
+			// The text to search, and the lines above it in the file a hit's
+			// line number counts in (so it matches grep -n on that file).
+			var body string
+			var above int
+			if lf != nil && f.Origin != "" {
+				body, above = string(sliceLines(lf.data[f.Origin], f.From, f.To)), f.From-1
+			} else {
+				var data []byte
+				if lf != nil {
+					data, err = s.readFolderFile(n, lf, p)
+				} else {
+					data, err = os.ReadFile(filepath.Join(s.Dir(n), filepath.FromSlash(p)))
+				}
+				if err != nil {
+					continue
+				}
+				_, body, _ = SplitFile(data)
+				if head := strings.Index(string(data), body); head >= 0 {
+					above = strings.Count(string(data[:head]), "\n")
+				}
+			}
 			base := Match{Source: n, Path: p, Title: f.Title, Kind: f.Kind, Tokens: f.Tokens, Origin: f.Origin}
 			t := strings.ToLower(f.Title)
 			st := squash(t)
+			lower := strings.ToLower(body)
+			titled := t + "\n" + strings.ToLower(p)
+			files++
+			for i, w := range terms {
+				if strings.Contains(lower, w) || strings.Contains(titled, w) {
+					df[i]++
+				}
+			}
 			switch {
 			case t == q || st == sq:
 				base.By, base.score = "name", 0
@@ -278,32 +334,24 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 				out = append(out, base)
 				continue
 			}
-			if _, _, text, ok := s.Local(n, p); ok {
-				// The line is counted in the real file, so it matches grep -n.
-				if c, ok := contentMatch(base, string(text), q, words); ok {
-					c.shift(f.From - 1)
-					out = append(out, c)
-				}
-				continue
-			}
-			data, err := s.ReadFile(n, p)
-			if err != nil {
-				continue
-			}
-			_, body, _ := SplitFile(data)
-			if c, ok := contentMatch(base, body, q, words); ok {
-				// Count lines from the top of the file, header included, so
-				// the number matches grep -n and sed -n on the stored file.
-				if head := strings.Index(string(data), body); head >= 0 {
-					c.shift(strings.Count(string(data[:head]), "\n"))
-				}
+			if c, ok := phraseMatch(base, body, lower, q, words); ok {
+				c.shift(above)
 				out = append(out, c)
+				phrase = true
+				continue
+			}
+			if len(terms) > 1 {
+				cands = append(cands, candidate{base: base, title: titled, body: body, shift: above})
 			}
 		}
 	}
+	out = append(out, wordHits(cands, terms, df, files, phrase)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].score != out[j].score {
 			return out[i].score < out[j].score
+		}
+		if out[i].weight != out[j].weight {
+			return out[i].weight > out[j].weight
 		}
 		return out[i].count > out[j].count
 	})
@@ -311,6 +359,37 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// fillers are the words of a question that say nothing about its subject.
+// They are in nearly every file, so they must not count as matched words.
+var fillers = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "from": true, "into": true, "that": true, "this": true,
+	"how": true, "what": true, "why": true, "when": true, "where": true, "which": true, "who": true,
+	"does": true, "can": true, "could": true, "should": true, "would": true, "will": true,
+	"are": true, "was": true, "were": true, "has": true, "have": true, "not": true, "but": true,
+	"after": true, "before": true, "then": true, "there": true, "any": true, "you": true, "your": true,
+}
+
+// queryTerms are the distinct words of a query for matching word by word:
+// without the punctuation around them ("deploy?"), and without fillers and
+// words under 3 letters unless that leaves fewer than two.
+func queryTerms(words []string) []string {
+	var all, terms []string
+	for _, w := range words {
+		w = strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if w == "" || slices.Contains(all, w) {
+			continue
+		}
+		all = append(all, w)
+		if len([]rune(w)) >= 3 && !fillers[w] {
+			terms = append(terms, w)
+		}
+	}
+	if len(terms) < minWords {
+		return all
+	}
+	return terms
 }
 
 // shift moves a hit's line numbers down by n lines (the lines above the
@@ -343,94 +422,190 @@ type Line struct {
 const moreLines = 2
 
 // Ranks of a hit; lower is better. Within a rank, the file with more
-// matching lines comes first.
+// matching lines comes first; "words" hits go by weight first.
 const (
 	rankHeading = 25 // the phrase is in a heading of the file
 	rankPhrase  = 30 // the phrase is on one line
-	rankWords   = 40 // all the words are in the file, but not together
+	rankWords   = 40 // some of the words are in the file, not together
 )
 
-// contentMatch finds the query in a body. The phrase (or its squashed form,
-// reply_markup for "reply markup") on one line is a "content" hit. When only
-// the separate words are all somewhere in the file it is a weaker "words"
-// hit, shown on the lines that hold the most of them.
-func contentMatch(base Match, body, q string, words []string) (Match, bool) {
-	lower := strings.ToLower(body)
-	lines := strings.Split(body, "\n")
+// Weights of a word in a "words" hit, times how rare the word is.
+const (
+	inTitle   = 3.0 // in the title or path
+	inHeading = 2.0 // in a heading of the file
+	inText    = 1.0
+	// minWords is how many of the query's words a "words" hit must have:
+	// one common word alone ("import") says nothing about the query.
+	minWords = 2
+	// keepShare drops "words" hits that have under this share of what the
+	// best hit has, so a long query does not list every file with two
+	// common words.
+	keepShare = 0.5
+)
+
+// collect lists the lines of a body that find accepts as one hit: the first
+// line, up to moreLines further ones, and the count of all of them. It also
+// says whether one of them is a heading (outside code).
+func collect(base Match, lines []string, find func(lower string) (at, size int)) (m Match, heading bool) {
+	m = base
 	inCode := false
-	collect := func(by string, rank int, find func(l string) (int, int)) (Match, bool) {
-		c := base
-		inCode = false
-		for i, line := range lines {
-			if strings.HasPrefix(strings.TrimSpace(line), "```") {
-				inCode = !inCode
-			}
-			j, n := find(strings.ToLower(line))
-			if j < 0 {
-				continue
-			}
-			c.count++
-			if !inCode && strings.HasPrefix(strings.TrimSpace(line), "#") && rank == rankPhrase {
-				rank = rankHeading
-			}
-			switch {
-			case c.count == 1:
-				c.Line, c.Snippet = i+1, snippet(line, j, n)
-			case c.count <= 1+moreLines:
-				c.More = append(c.More, Line{Line: i + 1, Snippet: snippet(line, j, n)})
-			}
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			inCode = !inCode
 		}
-		c.By, c.score = by, rank
-		return c, c.count > 0
+		j, n := find(strings.ToLower(line))
+		if j < 0 {
+			continue
+		}
+		m.count++
+		if !inCode && strings.HasPrefix(trimmed, "#") {
+			heading = true
+		}
+		switch {
+		case m.count == 1:
+			m.Line, m.Snippet = i+1, snippet(line, j, n)
+		case m.count <= 1+moreLines:
+			m.More = append(m.More, Line{Line: i + 1, Snippet: snippet(line, j, n)})
+		}
 	}
-	if strings.Contains(lower, q) {
-		return collect("content", rankPhrase, func(l string) (int, int) { return strings.Index(l, q), len(q) })
-	}
-	if len(words) < 2 {
-		return Match{}, false
-	}
-	for _, w := range words {
-		if !strings.Contains(lower, w) {
+	return m, heading
+}
+
+// phraseMatch finds the query in a body: the phrase, or its joined form
+// (reply_markup, replyMarkup for "reply markup"), on one line. lower is the
+// body in lower case.
+func phraseMatch(base Match, body, lower, q string, words []string) (Match, bool) {
+	find := func(l string) (int, int) { return strings.Index(l, q), len(q) }
+	if !strings.Contains(lower, q) {
+		if len(words) < 2 {
 			return Match{}, false
 		}
-	}
-	if m, ok := collect("content", rankPhrase, func(l string) (int, int) {
-		for _, sep := range []string{"_", "-", ""} {
-			if k := strings.Index(l, strings.Join(words, sep)); k >= 0 {
-				return k, len(strings.Join(words, sep))
+		for _, w := range words {
+			if !strings.Contains(lower, w) {
+				return Match{}, false
 			}
 		}
-		return -1, 0
-	}); ok {
-		return m, true
-	}
-	// Words apart: show the lines that hold the most of them.
-	has := func(l string) (n, at, size int) {
-		at = -1
-		for _, w := range words {
-			if k := strings.Index(l, w); k >= 0 {
-				n++
-				if at < 0 {
-					at, size = k, len(w)
+		find = func(l string) (int, int) {
+			for _, sep := range []string{"_", "-", ""} {
+				if k := strings.Index(l, strings.Join(words, sep)); k >= 0 {
+					return k, len(strings.Join(words, sep))
 				}
 			}
-		}
-		return
-	}
-	best := 0
-	for _, line := range lines {
-		if n, _, _ := has(strings.ToLower(line)); n > best {
-			best = n
+			return -1, 0
 		}
 	}
-	m, ok := collect("words", rankWords, func(l string) (int, int) {
-		if n, at, size := has(l); n == best {
-			return at, size
+	m, heading := collect(base, strings.Split(body, "\n"), find)
+	m.By, m.score = "content", rankPhrase
+	if heading {
+		m.score = rankHeading
+	}
+	return m, m.count > 0
+}
+
+// wordHits ranks the files that have some of the query's words, apart. A
+// file's weight is the sum over the words it has of how rare the word is
+// (df: files that have it, of files in all), times where it is: title,
+// heading or text. So a section about the words beats one that mentions
+// them, and a rare word counts more than a common one. full says a file had
+// the whole phrase, so a "words" hit is measured against all the words.
+func wordHits(cands []candidate, terms []string, df []int, files int, full bool) []Match {
+	if len(terms) < minWords || len(cands) == 0 {
+		return nil
+	}
+	rare := make([]float64, len(terms))
+	all := 0.0
+	for i := range terms {
+		if df[i] > 0 {
+			rare[i] = math.Log(1 + float64(files)/float64(df[i]))
 		}
-		return -1, 0
-	})
-	m.count += best * 1000 // more of the words on one line beats more lines
-	return m, ok
+		all += rare[i]
+	}
+	type scored struct {
+		m     Match
+		share float64 // rarity of the words it has, unweighted
+	}
+	var hits []scored
+	best := 0.0
+	if full {
+		best = all
+	}
+	for _, c := range cands {
+		lines := strings.Split(c.body, "\n")
+		where := make([]float64, len(terms)) // the best place each word is in
+		for i, w := range terms {
+			if strings.Contains(c.title, w) {
+				where[i] = inTitle
+			}
+		}
+		// A line's value is the rarity of the words on it; the hit is shown
+		// on the lines worth the most.
+		value := func(l string) (v float64, at, size int) {
+			at = -1
+			for i, w := range terms {
+				if k := strings.Index(l, w); k >= 0 {
+					v += rare[i]
+					if at < 0 {
+						at, size = k, len(w)
+					}
+				}
+			}
+			return
+		}
+		top, inCode := 0.0, false
+		for _, line := range lines {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "```") {
+				inCode = !inCode
+			}
+			l := strings.ToLower(line)
+			place := inText
+			if !inCode && strings.HasPrefix(trimmed, "#") {
+				place = inHeading
+			}
+			for i, w := range terms {
+				if where[i] < place && strings.Contains(l, w) {
+					where[i] = place
+				}
+			}
+			if v, _, _ := value(l); v > top {
+				top = v
+			}
+		}
+		var has []string
+		share, weight := 0.0, 0.0
+		for i, w := range terms {
+			if where[i] > 0 {
+				has = append(has, w)
+				share += rare[i]
+				weight += rare[i] * where[i]
+			}
+		}
+		if len(has) < minWords {
+			continue
+		}
+		m := c.base // the words may be in the title only: then no line to show
+		if top > 0 {
+			m, _ = collect(c.base, lines, func(l string) (int, int) {
+				if v, at, size := value(l); v == top {
+					return at, size
+				}
+				return -1, 0
+			})
+		}
+		m.shift(c.shift)
+		m.By, m.score, m.Words = "words", rankWords, has
+		m.weight = weight + top/2 // more of the words on one line beats words far apart
+		hits = append(hits, scored{m, share})
+		best = max(best, share)
+	}
+	var out []Match
+	for _, h := range hits {
+		if h.share >= best*keepShare {
+			out = append(out, h.m)
+		}
+	}
+	return out
 }
 
 func snippet(line string, at, n int) string {

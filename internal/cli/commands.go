@@ -1132,7 +1132,7 @@ func cmdSearch(a *app) *cobra.Command {
 							at = fmt.Sprintf("%s:%d: ", m.Origin, m.Line)
 						}
 						if m.By == "words" {
-							at = "words apart · " + at
+							at = fmt.Sprintf("words apart (%s) · ", strings.Join(m.Words, ", ")) + at
 						}
 						fmt.Fprintf(w, "    %s\n", styled(a, dimS, at)+m.Snippet)
 						for _, l := range m.More {
@@ -1220,7 +1220,7 @@ func (a *app) missHint(q string, refs []srcRef) string {
 			pages = append(pages, r.Name+" ("+where+")")
 		}
 	}
-	return fmt.Sprintf("nothing here mentions %q. Only these pages are downloaded: %s. The term may be on another page of the site; add it with `docli add <url>`",
+	return fmt.Sprintf("nothing here matches %q (a query of several words needs two of them in one section). Only these pages are downloaded: %s. The term may be on another page of the site; add it with `docli add <url>`",
 		q, strings.Join(pages, ", "))
 }
 
