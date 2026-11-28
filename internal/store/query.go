@@ -167,8 +167,15 @@ func (s *Store) FindIn(ref string, names []string) (Hit, error) {
 }
 
 func (s *Store) find(ref string, names []string) (Hit, error) {
-	// Tiers: exact path, exact title, case-insensitive title, path suffix.
-	tiers := make([][]Hit, 4)
+	// Tiers: exact path, folder path + section title, exact title,
+	// case-insensitive title, path suffix.
+	tiers := make([][]Hit, 5)
+	// "deploy.md/The model": a section named by its title under its folder
+	// or file, the way an INDEX lists it (the slug is never printed).
+	head, tail := "", ""
+	if i := strings.LastIndex(ref, "/"); i > 0 {
+		head, tail = ref[:i], ref[i+1:]
+	}
 	for _, n := range names {
 		m, err := s.Manifest(n)
 		if err != nil {
@@ -188,12 +195,14 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 				tiers[0] = append(tiers[0], h)
 			case f.Kind == "overview":
 				continue // shares its folder's title; the folder INDEX wins
-			case f.Title == ref:
+			case tail != "" && !f.Index && strings.EqualFold(f.Title, tail) && underRef(path.Dir(p), head):
 				tiers[1] = append(tiers[1], h)
-			case strings.EqualFold(f.Title, ref):
+			case f.Title == ref:
 				tiers[2] = append(tiers[2], h)
-			case ref != "" && (strings.HasSuffix(bare, "/"+ref) || strings.EqualFold(path.Base(bare), ref)):
+			case strings.EqualFold(f.Title, ref):
 				tiers[3] = append(tiers[3], h)
+			case ref != "" && (strings.HasSuffix(bare, "/"+ref) || strings.EqualFold(path.Base(bare), ref)):
+				tiers[4] = append(tiers[4], h)
 			}
 		}
 	}
@@ -207,6 +216,19 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 		}
 	}
 	return Hit{}, fmt.Errorf("%w: %q", ErrNotFound, ref)
+}
+
+// underRef reports whether dir, the folder of a stored file, is the folder a
+// reference names: the path itself, without the ".md" a folder source keeps
+// on a split file's folder, or its last parts ("deploy.md" for
+// "guides/deploy.md").
+func underRef(dir, head string) bool {
+	for _, d := range []string{dir, strings.TrimSuffix(strings.ReplaceAll(dir, ".md/", "/"), ".md")} {
+		if strings.EqualFold(d, head) || strings.HasSuffix(strings.ToLower(d), "/"+strings.ToLower(head)) {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- search ----
@@ -424,6 +446,7 @@ const moreLines = 2
 // Ranks of a hit; lower is better. Within a rank, the file with more
 // matching lines comes first; "words" hits go by weight first.
 const (
+	rankField   = 5  // the query is the name in a table row: a field of a type, a parameter of a method
 	rankHeading = 25 // the phrase is in a heading of the file
 	rankPhrase  = 30 // the phrase is on one line
 	rankWords   = 40 // some of the words are in the file, not together
@@ -433,6 +456,7 @@ const (
 const (
 	inTitle   = 3.0 // in the title or path
 	inHeading = 2.0 // in a heading of the file
+	inField   = 2.5 // the name in a table row (a field or parameter)
 	inText    = 1.0
 	// minWords is how many of the query's words a "words" hit must have:
 	// one common word alone ("import") says nothing about the query.
@@ -442,6 +466,51 @@ const (
 	// common words.
 	keepShare = 0.5
 )
+
+// fieldName is the first cell of a markdown table row without its markup,
+// in lower case: the name of a field or parameter ("|`chat_id`|Integer|…").
+// It is empty for any other line and for a header or rule row.
+func fieldName(line string) string {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "|") {
+		return ""
+	}
+	cell, _, ok := strings.Cut(t[1:], "|")
+	if !ok {
+		return ""
+	}
+	cell = strings.Trim(strings.TrimSpace(cell), "`*_ ")
+	if strings.Trim(cell, "-: ") == "" {
+		return ""
+	}
+	return strings.ToLower(cell)
+}
+
+// fieldFirst puts the table rows named by the query before the other
+// matching lines of a hit, so the snippet is the field's own row.
+func fieldFirst(m *Match, lines []string, off int, q string) bool {
+	var rows []Line
+	for i, line := range lines {
+		if fieldName(line) == q {
+			rows = append(rows, Line{Line: i + 1 + off, Snippet: snippet(line, strings.Index(strings.ToLower(line), q), len(q))})
+		}
+	}
+	if len(rows) == 0 {
+		return false
+	}
+	all := rows
+	for _, l := range append([]Line{{Line: m.Line, Snippet: m.Snippet}}, m.More...) {
+		if l.Line != 0 && !slices.ContainsFunc(rows, func(r Line) bool { return r.Line == l.Line }) {
+			all = append(all, l)
+		}
+	}
+	all = all[:min(len(all), 1+moreLines)]
+	m.Line, m.Snippet, m.More = all[0].Line, all[0].Snippet, nil
+	if len(all) > 1 {
+		m.More = all[1:]
+	}
+	return true
+}
 
 // collect lists the lines of a body that find accepts as one hit: the first
 // line, up to moreLines further ones, and the count of all of them. It also
@@ -495,10 +564,14 @@ func phraseMatch(base Match, body, lower, q string, words []string) (Match, bool
 			return -1, 0
 		}
 	}
-	m, heading := collect(base, strings.Split(body, "\n"), find)
+	lines := strings.Split(body, "\n")
+	m, heading := collect(base, lines, find)
 	m.By, m.score = "content", rankPhrase
 	if heading {
 		m.score = rankHeading
+	}
+	if m.count > 0 && fieldFirst(&m, lines, 0, q) {
+		m.score = rankField
 	}
 	return m, m.count > 0
 }
@@ -542,9 +615,13 @@ func wordHits(cands []candidate, terms []string, df []int, files int, full bool)
 		// on the lines worth the most.
 		value := func(l string) (v float64, at, size int) {
 			at = -1
+			name := fieldName(l)
 			for i, w := range terms {
 				if k := strings.Index(l, w); k >= 0 {
 					v += rare[i]
+					if name == w { // the row that defines the word is the line to show
+						v += rare[i]
+					}
 					if at < 0 {
 						at, size = k, len(w)
 					}
@@ -566,6 +643,13 @@ func wordHits(cands []candidate, terms []string, df []int, files int, full bool)
 			for i, w := range terms {
 				if where[i] < place && strings.Contains(l, w) {
 					where[i] = place
+				}
+			}
+			if name := fieldName(l); name != "" {
+				for i, w := range terms {
+					if name == w && where[i] < inField {
+						where[i] = inField
+					}
 				}
 			}
 			if v, _, _ := value(l); v > top {

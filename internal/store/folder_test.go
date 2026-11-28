@@ -348,3 +348,39 @@ func TestSearchSomeOfTheWords(t *testing.T) {
 		t.Errorf("one word of two matched: %+v", ms)
 	}
 }
+
+// Issue 6: looking up one field of a type is the most common docs question.
+// The table row named by the query ranks before prose that mentions the
+// word, and the row is the snippet. Issue 5: a section is found by its
+// title under its file, the way the file's INDEX lists it.
+func TestFieldRowFirstAndSectionByTitle(t *testing.T) {
+	project := t.TempDir()
+	docs := filepath.Join(project, "docs")
+	writeDoc(t, docs, "a-prose.md", "# Events\n\nNot supported on this platform.\n\nAnother platform note.\n\nA third platform line.\n")
+	writeDoc(t, docs, "b-type.md", "# WebApp\n\nIntro that names the platform once.\n\n## The model\n\n|Field|Type|Description|\n|---|---|---|\n|`platform`|String|The name of the platform.|\n|version|String|The version.|\n\n## Other part\n\n"+strings.Repeat("Filler line of text to make the file big enough to split.\n\n", 200))
+	st := Open(filepath.Join(project, ".docli"))
+	src := folderSource("pd")
+	if err := st.SaveConfig(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Reindex(src); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := st.Search("platform", "pd", 0)
+	if err != nil || len(ms) < 2 {
+		t.Fatalf("search: %v %+v", err, ms)
+	}
+	if ms[0].Origin != "b-type.md" || !strings.HasPrefix(ms[0].Snippet, "|`platform`|String|") || ms[0].Line != 9 {
+		t.Errorf("the field's row should be first and be the snippet: %+v", ms[0])
+	}
+	ms, _ = st.Search("name platform", "pd", 0)
+	if len(ms) == 0 || !strings.HasPrefix(ms[0].Snippet, "|`platform`|") {
+		t.Errorf("words hit should show the field's row: %+v", ms)
+	}
+	for _, ref := range []string{"b-type.md/The model", "b-type/the MODEL", "b-type.md/the-model"} {
+		h, err := st.Find(ref, "pd")
+		if err != nil || h.Path != "b-type.md/the-model.md" {
+			t.Errorf("Find(%q) = %+v, %v", ref, h, err)
+		}
+	}
+}
