@@ -37,6 +37,7 @@ type Store struct {
 
 	mu   sync.Mutex
 	live map[string]*liveFolder // folder sources as they are on disk now
+	web  map[string]bool        // sources known to be web sources (no folder)
 }
 
 // Open returns the store at root (it may not exist yet).

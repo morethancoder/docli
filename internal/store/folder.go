@@ -107,6 +107,25 @@ func (s *Store) forget(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.live, name)
+	delete(s.web, name)
+}
+
+// isWeb remembers that a source is no folder source, so the many reads of
+// one command (a file per search hit, a diff, a changelog) do not each load
+// and parse its whole manifest to find that out again.
+func (s *Store) isWeb(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.web[name]
+}
+
+func (s *Store) setWeb(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.web == nil {
+		s.web = map[string]bool{}
+	}
+	s.web[name] = true
 }
 
 // folder returns the live view of a folder source, or nil for a web source.
@@ -114,11 +133,15 @@ func (s *Store) folder(name string) (*liveFolder, error) {
 	if lf := s.cached(name); lf != nil {
 		return lf, nil
 	}
+	if s.isWeb(name) {
+		return nil, nil
+	}
 	m, err := s.diskManifest(name)
 	if err != nil {
 		return nil, err
 	}
 	if m.Kind != KindLocal && m.Version != 0 {
+		s.setWeb(name)
 		return nil, nil
 	}
 	src, err := s.Config(name)

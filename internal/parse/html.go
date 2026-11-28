@@ -40,7 +40,7 @@ var defaultDrop = []string{"script", "style", "noscript", "template", "svg", "if
 
 // chromeDrop is removed only when no content selector is set, since then we
 // parse a whole page that still carries site menus.
-var chromeDrop = []string{"nav", "header", "footer", "[role=navigation]", "[role=banner]", "[role=contentinfo]", "aside"}
+var chromeDrop = []string{"nav", "footer", "[role=navigation]", "[role=banner]", "[role=contentinfo]", "aside"}
 
 // rootCandidates are tried in order when no selector is set.
 var rootCandidates = []string{"main article", "article", "main", "[role=main]", "#content", ".content", ".markdown-body", "body"}
@@ -84,6 +84,13 @@ func ContentRoot(raw *fetch.Raw, src *config.Source) (*goquery.Selection, *goque
 		for _, sel := range chromeDrop {
 			doc.Find(sel).Remove()
 		}
+		// A site's header is chrome. A <header> inside the article is the
+		// page's own title block (Docusaurus puts the <h1> there): keep it.
+		doc.Find("header").Each(func(_ int, h *goquery.Selection) {
+			if h.Closest("article, main").Length() == 0 {
+				h.Remove()
+			}
+		})
 		for _, sel := range rootCandidates {
 			if r := doc.Find(sel).First(); r.Length() > 0 && len(strings.TrimSpace(r.Text())) > 200 {
 				root = r
@@ -178,6 +185,10 @@ func (HTML) Parse(raw *fetch.Raw, src *config.Source) (*outline.Document, error)
 		}
 		var buf bytes.Buffer
 		for _, n := range pending {
+			// The "¶" or "#" link a theme puts after a heading or a
+			// definition is not text of the docs: it costs tokens on every
+			// line (Sphinx: `[¶](… "Link to this definition")`).
+			goquery.NewDocumentFromNode(n).Find(permalinks).Remove()
 			_ = html.Render(&buf, n)
 		}
 		pending = pending[:0]
@@ -319,7 +330,12 @@ func attr(n *html.Node, key string) string {
 	return ""
 }
 
+// permalinks are the self-links of headings and definitions: Sphinx
+// (headerlink), Docusaurus (hash-link), MkDocs and others (anchor-link).
+const permalinks = "a.headerlink, a.hash-link, a.anchor-link"
+
 func cleanTitle(s string) string {
+	s = strings.ReplaceAll(s, "\u200b", "") // Docusaurus ends a heading with a zero-width space
 	s = strings.Join(strings.Fields(s), " ")
 	s = strings.TrimSuffix(strings.TrimSuffix(s, "#"), "¶")
 	return strings.TrimSpace(s)

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -543,5 +544,28 @@ func TestAgentsBlock(t *testing.T) {
 	got, _ = os.ReadFile(file)
 	if !strings.HasPrefix(string(got), "# Rules\n\nBe kind.\n\n"+agentsStart) {
 		t.Errorf("append:\n%s", got)
+	}
+}
+
+// A search shows the best 10 hits by default and says how many more there
+// are; a folder source's saved rules name nothing that only a web source has.
+func TestSearchDefaultLimitAndFolderRules(t *testing.T) {
+	e := newEnv(t)
+	dir := e.folderProject()
+	for i := range 14 {
+		put(t, dir, fmt.Sprintf("docs/many/n%02d.md", i), fmt.Sprintf("# Note %d\n\nThe quokkaword is here.\n", i))
+	}
+	e.addFolder("docs", "--name", "pd")
+	_, raw := e.json("search", "quokkaword")
+	hint, _ := raw["hint"].(string)
+	if n := len(raw["data"].([]any)); n != 10 || !strings.Contains(hint, "best 10 of 14") {
+		t.Errorf("default search: %d hits, hint %q", n, hint)
+	}
+	if _, raw := e.json("search", "quokkaword", "--limit", "0"); len(raw["data"].([]any)) != 14 || raw["hint"] != nil {
+		t.Errorf("--limit 0: %d hits, hint %v", len(raw["data"].([]any)), raw["hint"])
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".docli", "pd", "source.yaml"))
+	if err != nil || strings.Contains(string(b), "render:") || strings.Contains(string(b), "check_every:") {
+		t.Errorf("a folder source's rules name web-only settings: %s (%v)", b, err)
 	}
 }

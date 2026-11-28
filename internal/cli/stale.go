@@ -189,7 +189,7 @@ func noteFor(r srcRef, st *store.State) (StaleNote, bool) {
 	case st.Stale:
 		n.Status, n.Message = "stale", fmt.Sprintf("the docs changed upstream (checked %s). Update with: docli sync %s", ago(st.CheckedAt), name)
 	default:
-		n.Status, n.Message = "fresh", fmt.Sprintf("up to date (checked %s)", ago(st.CheckedAt))
+		n.Status, n.Message = "fresh", fmt.Sprintf("up to date (upstream fetched %s: same text as stored)", ago(st.CheckedAt))
 	}
 	return n, true
 }

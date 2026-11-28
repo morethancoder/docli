@@ -173,6 +173,7 @@ Global flags: `--json`, `--path <dir>` (default `./.docli`), `--global`, `--late
 docli inspect https://x.dev/docs/ --site      # the pages found and the split; writes nothing
 docli add https://x.dev/docs/ --site          # every page under /docs/ as one source
 docli add https://x.dev/ --site --under /guide/ --max-pages 300
+docli add https://x.dev/docs/ --site --ignore '1.x/**'    # leave an old version out
 ```
 
 For docs spread over many pages with no whole-docs file. Pages come from `/sitemap.xml`, or from

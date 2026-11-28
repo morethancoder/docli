@@ -193,6 +193,9 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 			case ref == "" && p == "INDEX.md",
 				p == ref, bare == ref, f.Index && dir == ref, local:
 				tiers[0] = append(tiers[0], h)
+			case ref != "" && (strings.EqualFold(p, ref) || strings.EqualFold(bare, ref) || (f.Index && strings.EqualFold(dir, ref))):
+				// "auth/bans" for "auth/Bans.md": a slug keeps its heading's case.
+				tiers[1] = append(tiers[1], h)
 			case f.Kind == "overview":
 				continue // shares its folder's title; the folder INDEX wins
 			case tail != "" && !f.Index && strings.EqualFold(f.Title, tail) && underRef(path.Dir(p), head):
@@ -286,6 +289,7 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 	}
 	sq, words := squash(q), strings.Fields(q)
 	terms := queryTerms(words)
+	phrases := titlePhrases(words)
 	var out []Match
 	var cands []candidate
 	files, df, phrase := 0, make([]int, len(terms)), false
@@ -351,6 +355,10 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 				base.By, base.score = "name", 10
 			case strings.Contains(st, sq) || strings.Contains(squash(strings.ToLower(p)), sq):
 				base.By, base.score = "name", 20
+			case slices.ContainsFunc(phrases, func(ph string) bool { return strings.Contains(st, ph) }):
+				// Part of the query is the title's own wording ("bot to bot
+				// messages" for "Bot-to-Bot Communication").
+				base.By, base.score = "name", 22
 			}
 			if base.By != "" {
 				out = append(out, base)
@@ -367,7 +375,22 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 			}
 		}
 	}
-	out = append(out, wordHits(cands, terms, df, files, phrase)...)
+	// Words are matched by their stems and reported as they were typed.
+	typed := map[string]string{}
+	for _, w := range words {
+		w = strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if _, ok := typed[stem(w)]; !ok {
+			typed[stem(w)] = w
+		}
+	}
+	for _, m := range wordHits(cands, terms, df, files, phrase) {
+		for i, w := range m.Words {
+			if t, ok := typed[w]; ok {
+				m.Words[i] = t
+			}
+		}
+		out = append(out, m)
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].score != out[j].score {
 			return out[i].score < out[j].score
@@ -381,6 +404,25 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// titlePhrases are the runs of two or more neighbouring query words, joined
+// ("bottobot" from "bot to bot messages"). A title that holds one is about
+// the query even when the whole query is not in it. Runs under 7 letters are
+// left out: they are in too many titles.
+func titlePhrases(words []string) []string {
+	var out []string
+	for i := range words {
+		for j := i + 2; j <= len(words); j++ {
+			if i == 0 && j == len(words) {
+				continue // the whole query: the name tiers above
+			}
+			if ph := squash(strings.Join(words[i:j], "")); len(ph) >= 7 {
+				out = append(out, ph)
+			}
+		}
+	}
+	return out
 }
 
 // fillers are the words of a question that say nothing about its subject.
@@ -405,7 +447,9 @@ func queryTerms(words []string) []string {
 		}
 		all = append(all, w)
 		if len([]rune(w)) >= 3 && !fillers[w] {
-			terms = append(terms, w)
+			if s := stem(w); !slices.Contains(terms, s) {
+				terms = append(terms, s)
+			}
 		}
 	}
 	if len(terms) < minWords {
@@ -582,6 +626,23 @@ func phraseMatch(base Match, body, lower, q string, words []string) (Match, bool
 // heading or text. So a section about the words beats one that mentions
 // them, and a rare word counts more than a common one. full says a file had
 // the whole phrase, so a "words" hit is measured against all the words.
+// stem cuts a plain English ending, so "failed" also finds "fails" and
+// "failure" (words match as substrings). Only words of letters, and only
+// when four letters are left: "sendMessage" and "class" stay whole.
+func stem(w string) string {
+	for _, r := range w {
+		if r < 'a' || r > 'z' {
+			return w
+		}
+	}
+	for _, end := range []string{"ing", "ed", "es", "s"} {
+		if strings.HasSuffix(w, end) && len(w)-len(end) >= 4 && !strings.HasSuffix(w, "ss") {
+			return strings.TrimSuffix(w, end)
+		}
+	}
+	return w
+}
+
 func wordHits(cands []candidate, terms []string, df []int, files int, full bool) []Match {
 	if len(terms) < minWords || len(cands) == 0 {
 		return nil
@@ -619,7 +680,7 @@ func wordHits(cands []candidate, terms []string, df []int, files int, full bool)
 			for i, w := range terms {
 				if k := strings.Index(l, w); k >= 0 {
 					v += rare[i]
-					if name == w { // the row that defines the word is the line to show
+					if name == w || stem(name) == w { // the row that defines the word is the line to show
 						v += rare[i]
 					}
 					if at < 0 {

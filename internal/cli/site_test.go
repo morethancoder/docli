@@ -251,3 +251,33 @@ func TestSiteCheckRunsInBackground(t *testing.T) {
 		t.Errorf("stale note: %+v", env.Stale)
 	}
 }
+
+// --ignore on a site source leaves pages out by their path under the prefix
+// (an old version of the docs), and the rule is saved for later syncs.
+func TestSiteIgnoresPaths(t *testing.T) {
+	e, _, base := newSite(t, true)
+	hits := func(word string) int {
+		_, _, raw := e.envelope("search", word, "--no-check")
+		return len(raw["data"].([]any))
+	}
+	code, _, raw := e.envelope("add", base+"/docs/", "--site", "--name", "kit", "--render", "static", "--ignore", "sdk/**", "--ignore", "bad")
+	if code != 0 {
+		t.Fatalf("add: %v", raw)
+	}
+	if hits("library") != 0 {
+		t.Error("the ignored page is still stored")
+	}
+	if hits("Intro") == 0 {
+		t.Error("a page outside the ignore pattern is missing")
+	}
+	b, err := os.ReadFile(filepath.Join(e.root, "kit", "source.yaml"))
+	if err != nil || !strings.Contains(string(b), "sdk/**") {
+		t.Errorf("the ignore pattern is not saved: %s (%v)", b, err)
+	}
+	if code, _, raw := e.envelope("sync", "kit"); code != 0 {
+		t.Fatalf("sync: %v", raw)
+	}
+	if hits("library") != 0 {
+		t.Error("a sync brought the ignored page back")
+	}
+}

@@ -122,3 +122,45 @@ func TestCoverageAllowsSpannedCells(t *testing.T) {
 		t.Errorf("a real duplicate passed: %+v", cov)
 	}
 }
+
+// The article's own <header> holds the page title and is kept; the site's
+// header is chrome and goes. A heading's self-link ("¶") is not docs text.
+func TestArticleHeaderKeptAndPermalinksDropped(t *testing.T) {
+	const page = `<html><head><title>Install | Some Site</title></head><body>
+<header><a href="/">Sitewide navigation bar words</a></header>
+<main><article><header><h1>Installing the kit</h1></header>
+<p>` + "%s" + `</p>
+<h2 id="steps">Steps<a class="headerlink" href="#steps" title="Link to this heading">¶</a></h2>
+<p>Run the installer and wait.</p>
+<dl><dt id="x.run">run()<a class="headerlink" href="#x.run" title="Link to this definition">¶</a></dt><dd>Starts it.</dd></dl>
+<h2 id="more" class="anchor">More<a class="hash-link" href="#more" title="Direct link to More">​</a></h2>
+<p>Nothing else to say here.</p>
+</article></main></body></html>`
+	dir := t.TempDir()
+	file := filepath.Join(dir, "p.html")
+	if err := os.WriteFile(file, []byte(strings.Replace(page, "%s", strings.Repeat("Filler text so the page is not empty. ", 12), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := &config.Source{Name: "x", Render: "static", URL: "file://" + file}
+	src.Defaults()
+	res, err := parse.Load(context.Background(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Build(res.Doc, src)
+	if !p.Coverage.OK {
+		t.Errorf("coverage: %+v", p.Coverage)
+	}
+	var all string
+	for _, f := range p.Files {
+		all += f.Title + "\n" + f.Body + "\n"
+	}
+	if !strings.Contains(all, "Installing the kit") {
+		t.Errorf("the h1 inside the article's header is lost:\n%s", all)
+	}
+	for _, bad := range []string{"Sitewide navigation", "¶", "Link to this", "Direct link"} {
+		if strings.Contains(all, bad) {
+			t.Errorf("%q should not be in the docs:\n%s", bad, all)
+		}
+	}
+}

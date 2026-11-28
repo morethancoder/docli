@@ -170,8 +170,8 @@ func (r *ruleFlags) bind(cmd *cobra.Command) {
 	f.BoolVar(&r.site, "site", false, "take every docs page of the site under the URL's path as one source (pages from /sitemap.xml, else by following links)")
 	f.StringVar(&r.under, "under", "", "site source: the path prefix pages must have, e.g. /docs/ (default: the URL's path)")
 	f.IntVar(&r.maxPages, "max-pages", config.DefaultMaxPages, "site source: stop when the site has more pages than this")
-	f.StringSliceVar(&r.include, "include", nil, "folder source: only files matching this glob, e.g. 'guides/**' (repeatable)")
-	f.StringSliceVar(&r.ignore, "ignore", nil, "folder source: skip files matching this glob, e.g. 'drafts' or '**/*.mdx' (repeatable)")
+	f.StringSliceVar(&r.include, "include", nil, "folder or site source: only files or URL paths matching this glob, e.g. 'guides/**' (repeatable)")
+	f.StringSliceVar(&r.ignore, "ignore", nil, "folder or site source: skip files or URL paths matching this glob, e.g. 'drafts', '**/*.mdx' or '1.x/**' (repeatable)")
 }
 
 // resolve builds a source's rules: the saved source.yaml when there is one,
@@ -1162,12 +1162,15 @@ func cmdSearch(a *app) *cobra.Command {
 				return err
 			}
 			q := strings.Join(args, " ")
-			ms, err := a.search(q, refs, limit)
+			ms, total, err := a.search(q, refs, limit)
 			if err != nil {
 				return err
 			}
 			if len(ms) == 0 {
 				a.hint = a.missHint(q, refs)
+			} else if total > len(ms) {
+				a.hint = fmt.Sprintf("showing the best %d of %d hits. Use more exact words (a method, field or heading name), or pass --limit %d",
+					len(ms), total, total)
 			}
 			return a.emit(ms, func(w io.Writer) {
 				if len(ms) == 0 {
@@ -1203,7 +1206,7 @@ func cmdSearch(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&source, "source", "", "search only this source")
-	cmd.Flags().IntVar(&limit, "limit", 20, "most results to return (0 = all)")
+	cmd.Flags().IntVar(&limit, "limit", 10, "most results to return (0 = all)")
 	return cmd
 }
 
@@ -1220,8 +1223,10 @@ type SearchHit struct {
 
 // search runs a query over refs, store by store: project hits first (ranked),
 // then global hits (ranked). limit applies to the combined list.
-func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, error) {
+// It also returns how many hits there were before the cut.
+func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, int, error) {
 	out := []SearchHit{}
+	total := 0
 	for _, st := range []*store.Store{a.store, a.fallback} {
 		if st == nil {
 			continue
@@ -1232,7 +1237,7 @@ func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, error) {
 		}
 		ms, err := st.SearchIn(q, names, 0)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		scope := a.scope
 		if st == a.fallback {
@@ -1247,9 +1252,13 @@ func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, error) {
 				synced[r.Name] = m.SyncedAt
 			}
 		}
+		total += len(ms)
 		for _, m := range ms {
 			if limit > 0 && len(out) >= limit {
 				break
+			}
+			if len(out) >= fullHits {
+				m.More = nil // lower hits: one line each keeps the reply small
 			}
 			h := SearchHit{Match: m, Scope: scope, SourceKind: store.KindWeb, UpdatedAt: synced[m.Source]}
 			if l := infos[m.Source]; l != nil {
@@ -1263,24 +1272,35 @@ func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, error) {
 			out = append(out, h)
 		}
 	}
-	return out, nil
+	return out, total, nil
 }
+
+// fullHits is how many of the best search hits show their further matching
+// lines; the hits below them show one line each.
+const fullHits = 5
 
 // missHint says where else a term may be when a search finds nothing: each
 // source is one page, so the term may be on a page that was never added.
 func (a *app) missHint(q string, refs []srcRef) string {
 	var pages []string
+	web := false
 	for _, r := range refs {
 		if src, err := r.St.Config(r.Name); err == nil {
 			where := src.URL
 			if src.Folder() {
 				where = "local folder " + src.Dir
+			} else {
+				web = true
 			}
 			pages = append(pages, r.Name+" ("+where+")")
 		}
 	}
-	return fmt.Sprintf("nothing here matches %q (a query of several words needs two of them in one section). Only these pages are downloaded: %s. The term may be on another page of the site; add it with `docli add <url>`",
-		q, strings.Join(pages, ", "))
+	next := "Try other words, or a heading or file name"
+	if web {
+		next = "The term may be on a page that is not downloaded; add it with `docli add <url>`"
+	}
+	return fmt.Sprintf("nothing here matches %q (a query of several words needs two of them in one section). These sources were searched: %s. %s",
+		q, strings.Join(pages, ", "), next)
 }
 
 // ---- diff ----

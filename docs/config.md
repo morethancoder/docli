@@ -58,8 +58,8 @@ path prefix, not one page.
 | field | default | meaning |
 |---|---|---|
 | `dir` | | the folder, relative to the project root (the folder that holds `.docli`), or absolute. Outside the project and in the global store it is absolute. |
-| `include` | | glob patterns; when set, only matching files are indexed. |
-| `ignore` | | glob patterns of files and folders to skip. |
+| `include` | | glob patterns; when set, only matching files are indexed. For a site source: matched against a page's URL path below the prefix. |
+| `ignore` | | glob patterns of files and folders to skip. For a site source: URL paths to leave out, e.g. `1.x/**` for an old version of the docs. |
 | `covers` | | a map from a doc glob to the code paths those docs describe, for docs with no `covers:` header. |
 | `collapse_tokens` | `1500` | a file up to this size is one entry, read whole. |
 | `max_tokens`, `file_level`, `kinds` | as above | how a bigger file is split into sections by its headings. |

@@ -54,6 +54,12 @@ type Loaded struct {
 	Under   string // path prefix, "/docs/"
 	FoundBy string // "sitemap" or "links"
 	Pages   []*Page
+	wanted  func(rel string) bool // the source's include and ignore patterns
+}
+
+// rel is a URL path below the prefix, without leading or trailing slash.
+func (l *Loaded) rel(p string) string {
+	return strings.Trim(strings.TrimPrefix(strings.TrimRight(p, "/")+"/", l.Under), "/")
 }
 
 // TooManyError says a site has more pages under the prefix than allowed.
@@ -86,7 +92,7 @@ func Load(ctx context.Context, src *config.Source) (*Loaded, error) {
 	if under != "/" {
 		under += "/"
 	}
-	l := &Loaded{Start: start, Under: under}
+	l := &Loaded{Start: start, Under: under, wanted: src.Wanted}
 	urls := l.fromSitemap(ctx)
 	if len(urls) > 0 {
 		l.FoundBy = "sitemap"
@@ -155,6 +161,9 @@ func (l *Loaded) pageURL(raw string, base *url.URL, sameHost bool) (string, bool
 	}
 	if !l.inScope(u.Path) || notPages[strings.ToLower(path.Ext(u.Path))] {
 		return "", false
+	}
+	if rel := l.rel(u.Path); rel != "" && l.wanted != nil && !l.wanted(rel) {
+		return "", false // left out by the source's include and ignore patterns
 	}
 	out := url.URL{Scheme: l.Start.Scheme, Host: l.Start.Host, Path: u.Path}
 	return out.String(), true
@@ -273,7 +282,7 @@ func (l *Loaded) fromLinks(ctx context.Context, src *config.Source) error {
 func (l *Loaded) load(ctx context.Context, src *config.Source, pageURL string) *Page {
 	p := &Page{URL: pageURL}
 	if u, err := url.Parse(pageURL); err == nil {
-		p.Rel = strings.Trim(strings.TrimPrefix(strings.TrimRight(u.Path, "/")+"/", l.Under), "/")
+		p.Rel = l.rel(u.Path)
 	}
 	ps := *src
 	ps.URL, ps.Site, ps.Base = pageURL, nil, ""

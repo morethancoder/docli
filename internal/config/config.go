@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -29,11 +30,11 @@ type Source struct {
 	Name string `yaml:"name"`
 	URL  string `yaml:"url,omitempty"`
 	// Format: auto | html | markdown. auto decides from the response.
-	Format string `yaml:"format"`
+	Format string `yaml:"format,omitempty"`
 	// Render: auto | static | browser. browser loads the page in headless
 	// Chrome so docs built by JavaScript are complete. auto tries static first
 	// and switches to browser when the static page has no real content.
-	Render string `yaml:"render"`
+	Render string `yaml:"render,omitempty"`
 	// Selector is the CSS selector of the content region (HTML only).
 	Selector string `yaml:"selector,omitempty"`
 	// Drop lists CSS selectors removed before parsing (menus, footers).
@@ -56,14 +57,16 @@ type Source struct {
 	Changelog string `yaml:"changelog,omitempty"`
 	// CheckEvery is how old the last check may get before a read starts a
 	// background stale check (Go duration, e.g. 24h).
-	CheckEvery string `yaml:"check_every"`
+	CheckEvery string `yaml:"check_every,omitempty"`
 
 	// Dir makes this a folder source: every markdown file under the folder is
 	// indexed in place (nothing is copied). Relative to the project root (the
 	// folder that holds .docli), or absolute.
 	Dir string `yaml:"dir,omitempty"`
 	// Include and Ignore are glob patterns on paths inside Dir ("**" spans
-	// folders; a bare name matches at any depth). Folder sources only.
+	// folders; a bare name matches at any depth). For a site source they
+	// match a page's URL path below the prefix ("1.x/**" leaves out an old
+	// version of the docs).
 	Include []string `yaml:"include,omitempty"`
 	Ignore  []string `yaml:"ignore,omitempty"`
 	// Covers maps a doc glob to the code paths those docs describe (relative
@@ -188,8 +191,15 @@ func (s *Source) Validate() error {
 			}
 		}
 	} else {
-		if len(s.Include)+len(s.Ignore)+len(s.Covers) > 0 {
-			return fmt.Errorf("include, ignore and covers apply to folder sources only")
+		if len(s.Covers) > 0 || (s.Site == nil && len(s.Include)+len(s.Ignore) > 0) {
+			return fmt.Errorf("include and ignore apply to folder and site sources, covers to folder sources only")
+		}
+		for _, p := range append(append([]string{}, s.Include...), s.Ignore...) {
+			for _, seg := range strings.Split(p, "/") {
+				if _, err := path.Match(seg, ""); err != nil || p == "" {
+					return fmt.Errorf("bad include/ignore pattern %q", p)
+				}
+			}
 		}
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file") {
@@ -263,15 +273,28 @@ func (s *Source) KindOf(title, parentTitle string) string {
 		return "changelog-entry"
 	}
 	for _, k := range s.Kinds {
-		if k.Title != "" && !regexp.MustCompile(k.Title).MatchString(title) {
+		if k.Title != "" && !compiled(k.Title).MatchString(title) {
 			continue
 		}
-		if k.Under != "" && !regexp.MustCompile(k.Under).MatchString(parentTitle) {
+		if k.Under != "" && !compiled(k.Under).MatchString(parentTitle) {
 			continue
 		}
 		return k.Kind
 	}
 	return "section"
+}
+
+var kindRegexps sync.Map // pattern -> *regexp.Regexp
+
+// compiled returns a kind rule's pattern, compiled once: KindOf runs for
+// every section of a source. Validate has already checked the pattern.
+func compiled(pattern string) *regexp.Regexp {
+	if re, ok := kindRegexps.Load(pattern); ok {
+		return re.(*regexp.Regexp)
+	}
+	re := regexp.MustCompile(pattern)
+	kindRegexps.Store(pattern, re)
+	return re
 }
 
 // Load reads a source.yaml.
@@ -293,7 +316,13 @@ func Load(path string) (*Source, error) {
 
 // Save writes a source.yaml with a short comment header.
 func Save(path string, s *Source) error {
-	b, err := yaml.Marshal(s)
+	out := *s
+	if out.Folder() {
+		// A folder is read in place: nothing is fetched, rendered or
+		// checked upstream, so these rules would only mislead a reader.
+		out.Format, out.Render, out.CheckEvery = "", "", ""
+	}
+	b, err := yaml.Marshal(&out)
 	if err != nil {
 		return err
 	}

@@ -384,3 +384,37 @@ func TestFieldRowFirstAndSectionByTitle(t *testing.T) {
 		}
 	}
 }
+
+// A query that holds a title's own words finds that section first, word
+// endings do not hide a hit, and a path matches whatever its case.
+func TestSearchTitlePhraseStemsAndPathCase(t *testing.T) {
+	project := t.TempDir()
+	docs := filepath.Join(project, "docs")
+	writeDoc(t, docs, "a-messages.md", "# Sending\n\nA bot sends messages to a chat. Messages to a bot arrive as updates.\n")
+	writeDoc(t, docs, "b-more.md", "# Receiving\n\nMessages for the bot: each bot gets its messages in order.\n")
+	writeDoc(t, docs, "Talk.md", "# Bot-to-Bot Communication\n\nTurn the mode on in the settings.\n")
+	writeDoc(t, docs, "errors.md", "# Errors\n\nA deploy fails with a failure code when the upload breaks.\n")
+	st := Open(filepath.Join(project, ".docli"))
+	src := folderSource("pd")
+	if err := st.SaveConfig(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Reindex(src); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := st.Search("bot to bot messages", "pd", 0)
+	if err != nil || len(ms) == 0 || ms[0].Origin != "Talk.md" {
+		t.Errorf("the section titled with the query's words should be first: %+v (%v)", ms, err)
+	}
+	ms, err = st.Search("failed deploys", "pd", 0)
+	if err != nil || len(ms) == 0 || ms[0].Origin != "errors.md" {
+		t.Errorf("\"failed deploys\" should find \"fails\" and \"deploy\": %+v (%v)", ms, err)
+	}
+	if got := stem("class") + " " + stem("options") + " " + stem("sendMessage") + " " + stem("failed"); got != "class option sendMessage fail" {
+		t.Errorf("stem: %q", got)
+	}
+	hit, err := st.Find("talk", "pd")
+	if err != nil || hit.Origin != "Talk.md" {
+		t.Errorf("a path should match without regard to case: %+v (%v)", hit, err)
+	}
+}
