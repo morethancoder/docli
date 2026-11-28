@@ -1,0 +1,2690 @@
+{
+ "models": [
+  "gemini-3.8-flash-medium",
+  "claude-sonnet-5-5-medium",
+  "gpt-oss-120b-medium"
+ ],
+ "ways": [
+  "default",
+  "web",
+  "docli"
+ ],
+ "runs": [
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes, Bot-to-Bot Communication Mode",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 28.4,
+   "tokens": {
+    "input": 21667,
+    "cached_input": 37207,
+    "output": 1186,
+    "total": 60060
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots \\\"see messages from other bots\\\" OR \\\"receive messages from other bots\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Bot-to-Bot Communication Mode\\\" telegram botfather\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"Bot-to-Bot\\\" OR \\\"bot-to-bot\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "No, and there is no setting to enable it.",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 42.1,
+   "tokens": {
+    "input": 30401,
+    "cached_input": 85955,
+    "output": 1497,
+    "total": 117853
+   },
+   "web_calls": 7,
+   "docli_calls": 0,
+   "tool_calls": 7,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org bot receive messages from other bots\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/faq other bots\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/faq \\\"other bots\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"Why doesn't my bot see messages from other bots\\\" OR \\\"messages from other bots\\\"\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/faq | grep -C 5 -i \\\"Why doesn't my bot see messages from other bots\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/faq \\\"unwelcome loops\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/faq \\\"Why doesn't my bot see messages from other bots?\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes, Bot-to-Bot Communication Mode",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 21.3,
+   "tokens": {
+    "input": 26116,
+    "cached_input": 68100,
+    "output": 1257,
+    "total": 95473
+   },
+   "web_calls": 0,
+   "docli_calls": 4,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"telegram bot receive reply\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"another bot\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-features bot-to-bot-communication.md --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-features bot-management.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 20.4,
+   "tokens": {
+    "input": 19922,
+    "cached_input": 33644,
+    "output": 595,
+    "total": 54161
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getMe return type\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"getMe\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"BotFullInfo\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 45.2,
+   "tokens": {
+    "input": 30975,
+    "cached_input": 94509,
+    "output": 1143,
+    "total": 126627
+   },
+   "web_calls": 7,
+   "docli_calls": 0,
+   "tool_calls": 7,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api getMe\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"getMe\\\" site:core.telegram.org/bots/api \\\"Returns basic information about the bot in form of a\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api#getme\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -sL https://core.telegram.org/bots/api | grep -A 10 'id=\\\"getme\\\"'\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"getMe\\\" \\\"Requires no parameters\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"BotFullInfo\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"Bot API 10\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 11.0,
+   "tokens": {
+    "input": 19408,
+    "cached_input": 23922,
+    "output": 603,
+    "total": 43933
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getMe --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/getMe.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 75.3,
+   "tokens": {
+    "input": 46345,
+    "cached_input": 202782,
+    "output": 2228,
+    "total": 251355
+   },
+   "web_calls": 11,
+   "docli_calls": 0,
+   "tool_calls": 12,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Telegram Bot API\\\" \\\"privacy mode\\\" method\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"setMySettings\\\"\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"python3 -c \\\"\\nimport urllib.request\\ntry:\\n    html = urllib.request.urlopen('https://core.telegram.org/bots/api').read().decode('utf-8', errors='ignore')\\n    print('Length:', len(html))\\n    print('setMySettings in html:', 'setMySettings' in html)\\n    print('privacy mode in html"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"privacy mode\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"setMySettings\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Telegram 10.5\\\" or \\\"Bot API 10.5\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"privacy\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"setMySettings\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"setMySettings\\\" github telegram bot api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Telegram Bot API\\\" changelog \\\"November\\\" 2024 OR 2025 OR 2026\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"setMySettings\\\" site:github.com\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"setMySettings\\\" \\\"privacy\\\" \\\"telegram\\\" parameters\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 52.3,
+   "tokens": {
+    "input": 31662,
+    "cached_input": 97851,
+    "output": 1673,
+    "total": 131186
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 7,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"privacy mode\\\" OR \\\"Group Privacy\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"privacy mode\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"setMySettings\\\"\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"python3 -c \\\"\\nimport urllib.request\\nimport re\\n\\nreq = urllib.request.Request('https://core.telegram.org/bots/api', headers={'User-Agent': 'Mozilla/5.0'})\\ntry:\\n    with urllib.request.urlopen(req) as resp:\\n        html = resp.read().decode('utf-8')\\n        print('Page length:'"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"python3 -c \\\"\\nimport urllib.request\\nimport re\\n\\nreq = urllib.request.Request('https://core.telegram.org/bots/api', headers={'User-Agent': 'Mozilla/5.0'})\\ntry:\\n    with urllib.request.urlopen(req) as resp:\\n        html = resp.read().decode('utf-8')\\n        print('Page length:'"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"python3 -c \\\"\\nimport urllib.request\\nimport re\\n\\nreq = urllib.request.Request('https://core.telegram.org/bots/api', headers={'User-Agent': 'Mozilla/5.0'})\\nwith urllib.request.urlopen(req) as resp:\\n    html = resp.read().decode('utf-8')\\n\\nidx = html.find('setMySettings')\\nprint("
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"python3 -c \\\"\\nimport urllib.request\\n\\nreq = urllib.request.Request('https://core.telegram.org/bots/api', headers={'User-Agent': 'Mozilla/5.0'})\\nwith urllib.request.urlopen(req) as resp:\\n    html = resp.read().decode('utf-8')\\n\\nidx = html.find('id=\\\\\\\"setmysettings\\\\\\\"')\\nif idx"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 17.9,
+   "tokens": {
+    "input": 21901,
+    "cached_input": 38833,
+    "output": 771,
+    "total": 61505
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli list\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"privacy mode\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/setMySettings.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "Private chats",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 18.7,
+   "tokens": {
+    "input": 19762,
+    "cached_input": 36018,
+    "output": 482,
+    "total": 56262
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendWidget\\\" bot api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendWidget\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendWidget\\\" \\\"production environment\\\" site:core.telegram.org\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "Private chats",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 12.3,
+   "tokens": {
+    "input": 18289,
+    "cached_input": 22076,
+    "output": 337,
+    "total": 40702
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"sendWidget site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendWidget\\\" \\\"private chats\\\" site:core.telegram.org\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "private chats",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 13.5,
+   "tokens": {
+    "input": 18335,
+    "cached_input": 24471,
+    "output": 757,
+    "total": 43563
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendWidget --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendWidget.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 26.7,
+   "tokens": {
+    "input": 23794,
+    "cached_input": 53495,
+    "output": 475,
+    "total": 77764
+   },
+   "web_calls": 4,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" bot api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"draft\\\" \\\"seconds\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream\\\" \\\"sendMessageDraft\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 262.1,
+   "tokens": {
+    "input": 136100,
+    "cached_input": 1706149,
+    "output": 6392,
+    "total": 1848641
+   },
+   "web_calls": 46,
+   "docli_calls": 0,
+   "tool_calls": 46,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\" seconds OR minutes OR duration OR timeout OR \\\"lasts\\\" OR \\\"disappears\\\" OR \\\"preview\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"core.telegram.org/bots/api\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"draft preview\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message\\\" OR \\\"sendMessageDraft\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"draft preview lasts\\\" OR \\\"draft preview\\\" \\\"sendMessageDraft\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"30 seconds\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\" \\\"30\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message\\\" \\\"Telegram Bot API\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"preview\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"draft preview\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"The draft preview lasts\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"live draft messages\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"Returns True on success\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\" \\\"seconds\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message\\\" \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" (\\\"lasts\\\" OR \\\"last\\\" OR \\\"expire\\\" OR \\\"expires\\\" OR \\\"disappear\\\" OR \\\"disappears\\\") site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"The draft will automatically disappear after a short time or if the bot sends a message\\\" OR \\\"disappear after a short time or if the bot sends a message\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"keep_on_stop\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"message_typing_draft_ttl\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated.\\\" site:python-telegram-bot.org OR site:github.com\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated\\\" \\\"draft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:github.com/tdlib/telegram-bot-api \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" site:github.com/tdlib/telegram-bot-api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"draft preview\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageTextDraftAction\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Live message streaming\\\" site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageTextDraftAction\\\" (\\\"seconds\\\" OR \\\"ttl\\\" OR \\\"delete\\\" OR \\\"last\\\" OR \\\"preview\\\")\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"draft preview lasts\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"message_typing_draft_ttl\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"Use this method to stream a partial message to a user while the message is being generated.\\\" site:github.com\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMessageDraft\\\" \\\"draft preview\\\" OR \\\"preview\\\" OR \\\"seconds\\\" site:telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"message_typing_draft_ttl\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"message_typing_draft_ttl\\\" site:github.com\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"30\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendMessageDraft\\\" \\\"draft preview\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 13.8,
+   "tokens": {
+    "input": 20523,
+    "cached_input": 38135,
+    "output": 770,
+    "total": 59428
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMessageDraft --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendMessageDraft.md --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-features interactions/streaming-replies.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 39.0,
+   "tokens": {
+    "input": 30516,
+    "cached_input": 88719,
+    "output": 861,
+    "total": 120096
+   },
+   "web_calls": 7,
+   "docli_calls": 0,
+   "tool_calls": 7,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendPoll\\\" \\\"options\\\" telegram bot api maximum\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"sendPoll\\\" options\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api | grep -A 25 'id=\\\"sendpoll\\\"'\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"sendPoll\\\" \\\"options\\\" \\\"A JSON-serialized list of\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"1-10\\\" OR \\\"2-10\\\" OR \\\"1-12\\\" OR \\\"2-12\\\" \\\"answer options\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"sendPoll\\\" options 12\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"12 answer options\\\" OR \\\"12 options\\\" OR \\\"1-12\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 101.1,
+   "tokens": {
+    "input": 48602,
+    "cached_input": 253796,
+    "output": 2554,
+    "total": 304952
+   },
+   "web_calls": 14,
+   "docli_calls": 0,
+   "tool_calls": 14,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org \\\"sendPoll\\\" \\\"options\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"sendPoll\\\" \\\"options\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendPoll\\\" \\\"options\\\" \\\"answer options\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"options\\\" \\\"sendPoll\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api/ \\\"sendPoll\\\" \\\"options\\\"\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s \\\"https://core.telegram.org/bots/api\\\" | grep -A 10 'id=\\\"sendpoll\\\"'\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendPoll\\\" \\\"A JSON-serialized list of\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendPoll\\\" \\\"2-10\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendPoll\\\" \\\"InputPollOption\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"10 answer options\\\" site:core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"sendPoll\\\" OR \\\"poll\\\" OR \\\"options\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"12\\\" \\\"poll\\\" OR \\\"options\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api-changelog \\\"maximum number of options\\\" OR \\\"12 answer options\\\" OR \\\"up to 12\\\"\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api \\\"A JSON-serialized list of 1-12 answer options\\\" OR \\\"A JSON-serialized list of 2-12 answer options\\\" OR \\\"12 answer options\\\"\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 13.9,
+   "tokens": {
+    "input": 24404,
+    "cached_input": 53978,
+    "output": 701,
+    "total": 79083
+   },
+   "web_calls": 0,
+   "docli_calls": 4,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"sendPoll\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api \\\"available-methods/sendPoll.md\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"InputPollOption\\\" --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api \\\"available-types/Poll.md\\\" --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 11.0,
+   "tokens": {
+    "input": 16248,
+    "cached_input": 10412,
+    "output": 353,
+    "total": 27013
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"telegram bot api getfile largest file download standard bot api server\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 12.9,
+   "tokens": {
+    "input": 19143,
+    "cached_input": 22692,
+    "output": 399,
+    "total": 42234
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"getFile Bot API largest file download limit site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"getFile\\\" \\\"20MB\\\" site:core.telegram.org/bots/api\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 12.4,
+   "tokens": {
+    "input": 21948,
+    "cached_input": 35942,
+    "output": 764,
+    "total": 58654
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getFile --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/getFile.md --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api using-a-local-bot-api-server/_overview.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "default",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2, at most 10",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 8.2,
+   "tokens": {
+    "input": 15548,
+    "cached_input": 10414,
+    "output": 298,
+    "total": 26260
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"\\\"sendMediaGroup\\\" telegram bot api \\\"media\\\" at least at most\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "web",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2 and at most 10 items",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 15.8,
+   "tokens": {
+    "input": 16120,
+    "cached_input": 10424,
+    "output": 294,
+    "total": 26838
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"site:core.telegram.org/bots/api sendMediaGroup media\"}"
+    }
+   ]
+  },
+  {
+   "model": "gemini-3.8-flash-medium",
+   "way": "docli",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2 and at most 10 items",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 9.6,
+   "tokens": {
+    "input": 17937,
+    "cached_input": 23912,
+    "output": 534,
+    "total": 42383
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMediaGroup --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendMediaGroup.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes, if both bots enable \"Bot-to-Bot Communication Mode\" in @BotFather (off by default).",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 4.2,
+   "tokens": {
+    "input": 10480,
+    "cached_input": 8581,
+    "output": 324,
+    "total": 19385
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes. Enable Bot-to-Bot Communication Mode in @BotFather (plus mention, reply, admin or privacy-off conditions in groups).",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 8.2,
+   "tokens": {
+    "input": 12885,
+    "cached_input": 27295,
+    "output": 432,
+    "total": 40612
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API bot-to-bot communication bots receive messages from other bots setting core.telegram.org\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes. Enable \"Bot-to-Bot Communication Mode\" for the bot in @BotFather. Without it, bots generally can't see other bots' messages.",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 10.6,
+   "tokens": {
+    "input": 26901,
+    "cached_input": 73621,
+    "output": 786,
+    "total": 101308
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search bot to bot messages --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search bot-to-bot communication --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-features bot-to-bot-communication.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo (previously User)",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.7,
+   "tokens": {
+    "input": 11826,
+    "cached_input": 27309,
+    "output": 357,
+    "total": 39492
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getMe returns User object\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 16.6,
+   "tokens": {
+    "input": 15381,
+    "cached_input": 67153,
+    "output": 615,
+    "total": 83149
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getMe method returns\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api | grep -A8 'name=\\\"getme\\\"'\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api | grep -A8 'name=\\\"getme\\\"'\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 6.6,
+   "tokens": {
+    "input": 17052,
+    "cached_input": 48091,
+    "output": 401,
+    "total": 65544
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getMe --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/getMe.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 22.9,
+   "tokens": {
+    "input": 14341,
+    "cached_input": 87616,
+    "output": 913,
+    "total": 102870
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API method set privacy mode bot without BotFather\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api -o /tmp/api.html; grep -o -i 'setMySettings\\\\|setMyPrivacy[A-Za-z]*\\\\|privacy mode[^<]\\\\{0,100\\\\}' /tmp/api.html | sort | uniq -c | head\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api -o /tmp/api.html\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"grep -o -i 'setMySettings\\\\|setMyPrivacy[A-Za-z]*\\\\|setPrivacy[A-Za-z]*\\\\|privacy mode[^<]\\\\{0,120\\\\}' /tmp/api.html\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 16.2,
+   "tokens": {
+    "input": 17008,
+    "cached_input": 88698,
+    "output": 795,
+    "total": 106501
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API method set bot privacy mode via API without BotFather\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api -o /tmp/api.html; grep -o -i 'setMySettings\\\\|privacy mode[^<]\\\\{0,100\\\\}' /tmp/api.html | head\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"grep -o -i '.\\\\{200\\\\}privacy mode, the ability.\\\\{300\\\\}' /tmp/api.html\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"grep -i -B3 -A12 'privacy mode, the ability' /tmp/api.html\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 4.7,
+   "tokens": {
+    "input": 17435,
+    "cached_input": 28107,
+    "output": 219,
+    "total": 45761
+   },
+   "web_calls": 0,
+   "docli_calls": 1,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search privacy mode bot --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "Private chats (only chats between the bot and a user)",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 6.5,
+   "tokens": {
+    "input": 11923,
+    "cached_input": 27309,
+    "output": 182,
+    "total": 39414
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendWidget HTML widget production environment chats\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "Only private chats with the bot",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.1,
+   "tokens": {
+    "input": 12479,
+    "cached_input": 27310,
+    "output": 215,
+    "total": 40004
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendWidget HTML widget\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "Private chats only",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 4.3,
+   "tokens": {
+    "input": 12661,
+    "cached_input": 28107,
+    "output": 215,
+    "total": 40983
+   },
+   "web_calls": 0,
+   "docli_calls": 1,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendWidget --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "About 30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 5.6,
+   "tokens": {
+    "input": 11339,
+    "cached_input": 27306,
+    "output": 227,
+    "total": 38872
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendMessageDraft draft preview how long does it last\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 19.8,
+   "tokens": {
+    "input": 33775,
+    "cached_input": 89579,
+    "output": 775,
+    "total": 124129
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendMessageDraft stream partial message draft\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"grep -n -i -A8 \\\"name=\\\\\\\"sendmessagedraft\\\\\\\"\\\" ~/.gemini/antigravity-cli/brain/c679672d-95d0-4582-a127-b32d37eb21fe/.system_generated/steps/6/output.txt\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.2,
+   "tokens": {
+    "input": 17503,
+    "cached_input": 48103,
+    "output": 489,
+    "total": 66095
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMessageDraft --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api sendMessageDraft --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-features \\\"Streaming Replies\\\" --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 3.6,
+   "tokens": {
+    "input": 10461,
+    "cached_input": 8581,
+    "output": 268,
+    "total": 19310
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 9.3,
+   "tokens": {
+    "input": 12834,
+    "cached_input": 46456,
+    "output": 433,
+    "total": 59723
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendPoll options maximum number of answer options\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api -o /tmp/api.html; grep -o \\\"2-[0-9]* answer options\\\\|1-[0-9]* answer options\\\\|[0-9-]* answer options\\\" /tmp/api.html | sort | uniq -c\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 4.2,
+   "tokens": {
+    "input": 12773,
+    "cached_input": 28112,
+    "output": 233,
+    "total": 41118
+   },
+   "web_calls": 0,
+   "docli_calls": 1,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendPoll options --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 2.5,
+   "tokens": {
+    "input": 10457,
+    "cached_input": 8581,
+    "output": 159,
+    "total": 19197
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 22.2,
+   "tokens": {
+    "input": 32389,
+    "cached_input": 88709,
+    "output": 975,
+    "total": 122073
+   },
+   "web_calls": 3,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getFile maximum file size download 20 MB\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api | grep -o \\\"[^.>]*20 MB[^.<]*\\\" | head\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"grep -o \\\"[^.>]*20 MB[^.<]*\\\\.\\\\?\\\" ~/.gemini/antigravity-cli/brain/cfefec93-ce80-4914-823b-cc7a16115934/.system_generated/steps/6/output.txt\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 5.1,
+   "tokens": {
+    "input": 17337,
+    "cached_input": 28106,
+    "output": 292,
+    "total": 45735
+   },
+   "web_calls": 0,
+   "docli_calls": 1,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getFile download file size limit --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "default",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2, at most 10",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 2.2,
+   "tokens": {
+    "input": 10469,
+    "cached_input": 8581,
+    "output": 105,
+    "total": 19155
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "web",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2, at most 10 items",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.0,
+   "tokens": {
+    "input": 12309,
+    "cached_input": 27307,
+    "output": 196,
+    "total": 39812
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendMediaGroup media array items 2-10\"}"
+    }
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5-medium",
+   "way": "docli",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "At least 2, at most 10 items",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 5.9,
+   "tokens": {
+    "input": 15685,
+    "cached_input": 48102,
+    "output": 337,
+    "total": 64124
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMediaGroup media array --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api sendMediaGroup --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "NO",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 3.8,
+   "tokens": {
+    "input": 4661,
+    "cached_input": 6080,
+    "output": 342,
+    "total": 11083
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "Yes - Bot-to-Bot Communication",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 16.7,
+   "tokens": {
+    "input": 13110,
+    "cached_input": 34880,
+    "output": 723,
+    "total": 48713
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram bot receive messages from another bot can reply\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Bot-to-Bot communication setting\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "bot-to-bot",
+   "recent": true,
+   "key": "Yes. Bots generally cannot see other bots' messages, but it is allowed when Bot-to-Bot Communication Mode is enabled in @BotFather.",
+   "answer": "No",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 25.5,
+   "tokens": {
+    "input": 32667,
+    "cached_input": 125952,
+    "output": 2214,
+    "total": 160833
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search telegram bot receive reply another bot --json\"}"
+    },
+    {
+     "name": "read_file",
+     "what": "{\"EndLine\": 200, \"Path\": \"~/.gemini/antigravity-cli/brain/5d6c99a1-1f5b-4958-80d1-c360b4ca5812/.system_generated/steps/2/output.txt\", \"StartLine\": 1}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search \\\"bot cannot\\\" telegram bot other bot --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "User",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 2.1,
+   "tokens": {
+    "input": 4455,
+    "cached_input": 6272,
+    "output": 135,
+    "total": 10862
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 9.0,
+   "tokens": {
+    "input": 9351,
+    "cached_input": 23616,
+    "output": 368,
+    "total": 33335
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getMe return type\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "getme-type",
+   "recent": true,
+   "key": "BotFullInfo",
+   "answer": "BotFullInfo",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 10.9,
+   "tokens": {
+    "input": 13940,
+    "cached_input": 47808,
+    "output": 664,
+    "total": 62412
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"ls -R .\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getMe --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/getMe.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 14.3,
+   "tokens": {
+    "input": 7497,
+    "cached_input": 29056,
+    "output": 598,
+    "total": 37151
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API method turn privacy mode on off via API\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram bot API set privacy mode setMyPrivacy\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 19.6,
+   "tokens": {
+    "input": 12657,
+    "cached_input": 47872,
+    "output": 853,
+    "total": 61382
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API method privacy mode on off API\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"setMyPrivacyMode Telegram Bot API\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "privacy-method",
+   "recent": true,
+   "key": "setMySettings (parameter can_read_all_group_messages)",
+   "answer": "setMySettings",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 5.0,
+   "tokens": {
+    "input": 8294,
+    "cached_input": 18112,
+    "output": 416,
+    "total": 26822
+   },
+   "web_calls": 0,
+   "docli_calls": 1,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search privacy mode --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "private chats",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 6.4,
+   "tokens": {
+    "input": 5236,
+    "cached_input": 16960,
+    "output": 230,
+    "total": 22426
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"sendWidget Bot API method sendWidget HTML widget chats production environment which chats can bot send widget\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "private chats only",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 7.2,
+   "tokens": {
+    "input": 9467,
+    "cached_input": 12544,
+    "output": 303,
+    "total": 22314
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendWidget HTML widget chats allowed production environment\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "widget-chats",
+   "recent": true,
+   "key": "Private chats only",
+   "answer": "private chats",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 9.2,
+   "tokens": {
+    "input": 12351,
+    "cached_input": 37120,
+    "output": 517,
+    "total": 49988
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendWidget --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendWidget.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 7.9,
+   "tokens": {
+    "input": 9574,
+    "cached_input": 12544,
+    "output": 388,
+    "total": 22506
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendMessageDraft draft preview duration\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 2,
+   "seconds": 20.2,
+   "tokens": {
+    "input": 18537,
+    "cached_input": 47360,
+    "output": 800,
+    "total": 66697
+   },
+   "web_calls": 4,
+   "docli_calls": 0,
+   "tool_calls": 4,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"sendMessageDraft draft preview lasts how long site:core.telegram.org\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"sendMessageDraft Telegram Bot API draft preview duration\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api#sendmessagedraft | grep -i -A2 -B2 preview\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"curl -s https://core.telegram.org/bots/api#sendmessagedraft | grep -i -A3 -B3 preview\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "draft-preview",
+   "recent": true,
+   "key": "30 seconds",
+   "answer": "30 seconds",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 10.6,
+   "tokens": {
+    "input": 13073,
+    "cached_input": 37376,
+    "output": 451,
+    "total": 50900
+   },
+   "web_calls": 0,
+   "docli_calls": 3,
+   "tool_calls": 3,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMessageDraft --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api sendMessageDraft.md --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendMessageDraft.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "10",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 3.0,
+   "tokens": {
+    "input": 4455,
+    "cached_input": 6272,
+    "output": 216,
+    "total": 10943
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.1,
+   "tokens": {
+    "input": 5116,
+    "cached_input": 16960,
+    "output": 317,
+    "total": 22393
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendPoll maximum answer options\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "poll-options",
+   "recent": true,
+   "key": "12",
+   "answer": "12",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 6.1,
+   "tokens": {
+    "input": 7558,
+    "cached_input": 30208,
+    "output": 379,
+    "total": 38145
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendPoll --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendPoll.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.9,
+   "tokens": {
+    "input": 5587,
+    "cached_input": 16960,
+    "output": 492,
+    "total": 23039
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getFile maximum file size standard Bot API server\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 12.4,
+   "tokens": {
+    "input": 11973,
+    "cached_input": 34816,
+    "output": 527,
+    "total": 47316
+   },
+   "web_calls": 2,
+   "docli_calls": 0,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getFile maximum file size download limit\"}"
+    },
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API getFile file size limit\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "getfile-size",
+   "recent": false,
+   "key": "20 MB",
+   "answer": "20 MB",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 10.7,
+   "tokens": {
+    "input": 12054,
+    "cached_input": 37312,
+    "output": 582,
+    "total": 49948
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search getFile --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/getFile.md --json\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "default",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "2-10",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 5.8,
+   "tokens": {
+    "input": 4887,
+    "cached_input": 16960,
+    "output": 248,
+    "total": 22095
+   },
+   "web_calls": 1,
+   "docli_calls": 0,
+   "tool_calls": 1,
+   "tools": [
+    {
+     "name": "search_web",
+     "what": "{\"query\": \"Telegram Bot API sendMediaGroup media array limit\"}"
+    }
+   ]
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "web",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "unknown",
+   "answer_line": true,
+   "correct": false,
+   "finished": true,
+   "valid": false,
+   "attempts": 2,
+   "seconds": 3.9,
+   "tokens": {
+    "input": 4476,
+    "cached_input": 6272,
+    "output": 391,
+    "total": 11139
+   },
+   "web_calls": 0,
+   "docli_calls": 0,
+   "tool_calls": 0,
+   "tools": []
+  },
+  {
+   "model": "gpt-oss-120b-medium",
+   "way": "docli",
+   "question": "mediagroup-size",
+   "recent": false,
+   "key": "2 to 10",
+   "answer": "2-10 items",
+   "answer_line": true,
+   "correct": true,
+   "finished": true,
+   "valid": true,
+   "attempts": 1,
+   "seconds": 7.5,
+   "tokens": {
+    "input": 11855,
+    "cached_input": 24960,
+    "output": 348,
+    "total": 37163
+   },
+   "web_calls": 0,
+   "docli_calls": 2,
+   "tool_calls": 2,
+   "tools": [
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli search sendMediaGroup --json\"}"
+    },
+    {
+     "name": "run_command",
+     "what": "{\"CommandLine\": \"docli show telegram-bot-api available-methods/sendMediaGroup.md --json\"}"
+    }
+   ]
+  }
+ ]
+}

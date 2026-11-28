@@ -4,3 +4,5 @@ bin/
 .env
 .content/
 .DS_Store
+bench/work/
+bench/raw/
