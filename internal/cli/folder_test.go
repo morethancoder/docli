@@ -569,3 +569,31 @@ func TestSearchDefaultLimitAndFolderRules(t *testing.T) {
 		t.Errorf("a folder source's rules name web-only settings: %s (%v)", b, err)
 	}
 }
+
+// read answers in one call: the best section's text, more while they fit the
+// budget, the rest listed; a section over the budget is cut around the match.
+func TestReadPrintsBestSections(t *testing.T) {
+	e := newEnv(t)
+	dir := e.folderProject()
+	long := "# Long\n\n" + strings.Repeat("Padding line that says little.\n\n", 200) + "The wombatword limit is 42.\n\n" + strings.Repeat("More padding after it.\n\n", 200)
+	put(t, dir, "docs/long.md", long)
+	e.addFolder("docs", "--name", "pd")
+	_, raw := e.json("read", "gizmos")
+	d := data(raw)
+	secs := d["sections"].([]any)
+	if len(secs) == 0 || !strings.Contains(secs[0].(map[string]any)["content"].(string), "A short note about gizmos") {
+		t.Fatalf("read gizmos: %v", raw)
+	}
+	if strings.Contains(secs[0].(map[string]any)["content"].(string), "---") {
+		t.Error("the YAML header should not be printed")
+	}
+	_, raw = e.json("read", "wombatword", "--budget", "200")
+	d = data(raw)
+	s := d["sections"].([]any)[0].(map[string]any)
+	if s["partial"] != true || s["tokens"].(float64) > 220 || !strings.Contains(s["content"].(string), "limit is 42") {
+		t.Errorf("a section over the budget should be cut: partial=%v tokens=%v", s["partial"], s["tokens"])
+	}
+	if code, raw := e.json("read", "nosuchwordanywhere"); code != 0 || raw["hint"] == nil || len(data(raw)["sections"].([]any)) != 0 {
+		t.Errorf("a miss: %v", raw)
+	}
+}

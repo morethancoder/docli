@@ -22,11 +22,12 @@ import time
 import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RAW = os.path.join(HERE, "raw")
+RAW = os.environ.get("BENCH_RAW") or os.path.join(HERE, "raw")
+OUT = os.environ.get("BENCH_OUT") or HERE  # where report writes results.json and RESULTS.md
 WORK = os.environ.get("BENCH_WORK") or os.path.join(HERE, "work")
 MODELS = [m for m in os.environ.get(
     "BENCH_MODELS", "gemini-3.8-flash-medium,claude-sonnet-5-5-medium,gpt-oss-120b-medium").split(",") if m]
-WAYS = ["default", "web", "docli"]
+WAYS = [w for w in os.environ.get("BENCH_WAYS", "default,web,docli").split(",") if w]
 SOURCES = [("telegram-bot-api", "https://core.telegram.org/bots/api"),
            ("telegram-bot-features", "https://core.telegram.org/bots/features")]
 TIMEOUT = 420  # seconds per run
@@ -191,9 +192,9 @@ def cmd_report():
     # The published file names no folder of the machine the runs were on.
     for private, public in ((os.path.realpath(WORK), "<work>"), (WORK, "<work>"), (os.path.expanduser("~"), "~")):
         text = text.replace(private, public)
-    with open(os.path.join(HERE, "results.json"), "w") as f:
+    with open(os.path.join(OUT, "results.json"), "w") as f:
         f.write(text + "\n")
-    with open(os.path.join(HERE, "RESULTS.md"), "w") as f:
+    with open(os.path.join(OUT, "RESULTS.md"), "w") as f:
         f.write(markdown(rows, qs))
     print(markdown(rows, qs))
 

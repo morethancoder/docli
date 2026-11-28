@@ -57,7 +57,7 @@ workflow into AGENTS.md.`,
 	pf.BoolVar(&a.noCheck, "no-check", false, "skip the update check")
 	root.AddCommand(
 		cmdAdd(a), cmdInspect(a), cmdSync(a), cmdList(a), cmdTree(a), cmdShow(a),
-		cmdSearch(a), cmdDiff(a), cmdChangelog(a), cmdBrowse(a), cmdCheck(a), cmdRemove(a), cmdAgents(a), cmdSkill(a),
+		cmdSearch(a), cmdRead(a), cmdDiff(a), cmdChangelog(a), cmdBrowse(a), cmdCheck(a), cmdRemove(a), cmdAgents(a), cmdSkill(a),
 		cmdVersion(a), cmdUpdate(a),
 	)
 	return root

@@ -27,9 +27,12 @@ Read docs through ` + "`docli`" + `: one small indexed piece at a time, never a 
 Sources are outside docs (downloaded into ` + "`.docli/`" + `) and local folders of this project's own
 markdown (indexed in place, always read as the files are now).
 
-- Find: ` + "`docli search <words> --json`" + `. Each hit has ` + "`source`, `source_kind`" + ` (` + "`web`" + ` or ` + "`local`" + `),
+- Answer a question in one call: ` + "`docli read <words>`" + ` prints the text of the best matching
+  sections (about 1.5k tokens) and lists the other hits. Use the docs' own words: a method, field or
+  heading name works best. Start here.
+- Find only: ` + "`docli search <words> --json`" + `. Each hit has ` + "`source`, `source_kind`" + ` (` + "`web`" + ` or ` + "`local`" + `),
   ` + "`updated_at`" + `, and for local docs ` + "`origin`" + ` (the real file) and ` + "`line`" + `.
-- Read one piece: ` + "`docli show <source> <title or path> --json`" + `. A big local file returns its
+- Read one piece: ` + "`docli show <source> <title or path>`" + `. A big local file returns its
   outline; name a section (` + "`<file>.md/<section>`" + `) to get only those lines.
 - Browse: ` + "`docli list`, `docli tree <source>`" + `, or read ` + "`.docli/<source>/INDEX.md`" + `.
 - Trust: every ` + "`--json`" + ` reply has a ` + "`stale`" + ` list. ` + "`stale`" + `: a web source changed upstream

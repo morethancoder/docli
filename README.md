@@ -84,6 +84,11 @@ Per model:
 
 Correct answers · median seconds · median tokens per run.
 
+After this run docli gained `docli read`, which searches and prints the best sections in one
+call. The docli way run again with it (same day, 24 runs): 23/24 correct, 256 s, 1.16M tokens,
+45 tool calls. That is 19% fewer tokens than before and level with the default way's cost. The
+models used `read` for 16 of their 41 docli calls and still searched and showed for the rest.
+
 This is a small test: 24 runs per way, one docs site, one day. A gap of one or two answers is not a
 finding; the time and token gaps against web search are. How it works, its limits and every
 answer are in [bench/](bench/README.md). `make bench` runs it again on your machine.
@@ -141,6 +146,7 @@ list                sources in this project and the global store
 tree [source]       folders and files of a source
 show <ref>          one section by title, path or folder (folder → its INDEX)
 search <query>      by name first, then by content
+read <words>        search and print the best matching sections, in one call
 diff [source]       changes since a version or date
 changelog [source]  the source's own dated changelog
 check [name...]     check for upstream changes and stale local docs now (never syncs)
@@ -244,7 +250,9 @@ docli search refund window                    # local and web sources in one cal
 
    - Never state what an outside service, API, SDK or tool does, allows, limits, returns or costs
      from memory. Check its docs first, through docli.
-   - Find: `docli search <words> --json`. Read one piece: `docli show <source> <name> --json`.
+   - Answer in one call: `docli read <words>` prints the best matching sections (use the docs'
+     own words: a method, field or heading name). Find only: `docli search <words> --json`.
+     Read one piece: `docli show <source> <name>`.
      Never read a whole docs page into context.
    - Docs not added yet: `docli inspect <url>` to preview, then `docli add <url>` once
      (a whole-docs file such as `/llms-full.txt` is best; `--site` for docs spread over many pages;
@@ -256,7 +264,7 @@ docli search refund window                    # local and web sources in one cal
    ```
 
 4. Add the docs the user works with (`docli add <url>`), then answer docs questions with
-   `docli search` and `docli show`.
+   `docli read` (or `docli search` and `docli show`).
 
 Outside docs are where docli pays most: they are not on disk, and a web page is the whole
 reference. For a project's own markdown the gain is smaller, since the files are already local
@@ -292,7 +300,8 @@ exit 1. See [docs/json.md](docs/json.md) for every command's output.
 
 A good read loop:
 
-1. `docli search <words> --json`, or `docli tree --json`, or read `.docli/<source>/INDEX.md`.
+1. `docli read <words>` often answers in one call. Otherwise `docli search <words> --json`, or
+   `docli tree --json`, or read `.docli/<source>/INDEX.md`.
 2. `docli show <name> --json`, or open the file directly.
 3. If `stale` reports `stale`, run `docli sync <source>`, or repeat the read with `--latest`.
    If it reports `may_stale`, check that local doc against the code it covers.
