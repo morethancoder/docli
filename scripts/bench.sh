@@ -2,7 +2,8 @@
 # Run the docli benchmark (bench/README.md): the same docs questions asked
 # three ways through the Antigravity CLI, then graded. It resumes: runs that
 # are already saved in bench/raw/ are not repeated. Delete bench/raw/ to
-# start over. BENCH_MODELS (comma separated) picks other models.
+# start over. BENCH_MODELS (comma separated) picks other models,
+# BENCH_WAYS other ways; BENCH_RAW and BENCH_OUT move the runs and the report.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/_lib.sh

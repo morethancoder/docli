@@ -44,6 +44,13 @@ make bench       # needs the agy CLI, signed in; about 20 minutes
 ```
 
 It resumes: runs already saved in `bench/raw/` are not repeated. Delete `bench/raw/` to start over.
+
+To run one way again without touching the published results (this is how `docli read` was measured):
+
+```sh
+BENCH_WAYS=docli BENCH_RAW=/tmp/b/raw BENCH_OUT=/tmp/b BENCH_WORK=/tmp/b/work python3 bench/run.py run
+BENCH_WAYS=docli BENCH_RAW=/tmp/b/raw BENCH_OUT=/tmp/b BENCH_WORK=/tmp/b/work python3 bench/run.py report
+```
 The raw event streams stay on your machine (`bench/raw/` is not committed: they hold local paths).
 
 ## Limits, read before quoting a number
@@ -55,5 +62,8 @@ The raw event streams stay on your machine (`bench/raw/` is not committed: they 
 - The grader was corrected once after the first grading: it missed `**ANSWER:**` written in bold and
   non-breaking hyphens ("Bot‑to‑Bot"), and failed "BotFullInfo (previously User)". The keys did not
   change, and no run was repeated because of it.
+- The results in this folder are from before `docli read` and the smaller search replies. The docli
+  way run again with them: 23/24 correct, 256 s, 1.16M tokens, 45 tool calls (was 248 s, 1.43M, 55).
+  The `AGENTS.md` block changed with it, so that rerun differs from the first in two things at once.
 - In a pilot run `agy` did not open `AGENTS.md` by itself (it searched the web instead), which is why
   the docli way names it. An agent that loads `AGENTS.md` needs no such line.

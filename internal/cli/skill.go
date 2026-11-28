@@ -23,12 +23,16 @@ Never fetch or read a whole docs page into context; ask docli for one piece.
 
 ## Read
 
+0. Start with ` + "`docli read <words>`" + `: it searches and prints the text of the best matching sections
+   (about 1.5k tokens; ` + "`--budget`" + ` changes it) and lists the other hits, so one call often answers.
+   Use the docs' own words: a method, field or heading name works best.
 1. ` + "`docli show <name> --json`" + ` returns one section, e.g. ` + "`docli show sendMessage`" + `.
    A path (` + "`available-methods/sendMessage`" + `) or a folder name (returns its INDEX) works too.
    With several sources, name one first: ` + "`docli show <source> <name>`" + `.
    An ambiguous name fails with code ` + "`ambiguous`" + ` and lists the candidates in error.details.
 2. ` + "`docli search <words> --json`" + ` when you do not know the name: title matches first, then content.
    A question of several words works: sections that have some of the words rank by how many and how rare.
+   The reply holds the best 10 hits; ` + "`hint`" + ` says when there were more (` + "`--limit 0`" + ` for all).
    No match? The reply's ` + "`hint`" + ` lists the pages downloaded; the term may be on a page not added yet.
 3. To browse, read ` + "`.docli/INDEX.md`" + `, then ` + "`.docli/<source>/INDEX.md`" + `: each line has the
    item's kind, token count and a one-line summary. Open only the file you need.
