@@ -19,6 +19,20 @@ type Node struct {
 	Body     string  // markdown content directly under this heading (no heading line)
 	Children []*Node // sub-headings, in source order
 	Parent   *Node   `json:"-"`
+
+	// The fields below are set only in a site source, where the pages of a
+	// site are joined into one tree (internal/site).
+
+	// URL is the page this node and the nodes under it come from.
+	URL string
+	// Slug names the node's file or folder (a segment of the page's URL
+	// path) instead of a name made from the title.
+	Slug string
+	// Group makes the node a folder whatever its size: it holds pages.
+	Group bool
+	// Synthetic says the title is not text of the page (a path segment, or a
+	// page's <title>), so the coverage check does not expect it.
+	Synthetic bool
 }
 
 // Document is a parsed source.

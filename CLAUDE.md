@@ -22,8 +22,10 @@ cheap. It syncs only the changed parts, keeps versions, and runs stale checks.
 - Stale checks are never autonomous. A read checks within a 1.5 s budget, and anything slower
   continues in a background `docli check`, with the result shown on the next command.
   `--latest` checks, syncs, then answers. Checks never write doc files.
-- Sources: HTML, JS-built pages (headless Chrome), Markdown / llms.txt, and local folders of
-  markdown indexed in place (`internal/store/folder.go`: no copies, read live, never written to).
+- Sources: HTML, JS-built pages (headless Chrome), Markdown / llms.txt, local folders of
+  markdown indexed in place (`internal/store/folder.go`: no copies, read live, never written to),
+  and a multi-page docs site as one source (`add --site`, `internal/site`: only pages under one
+  path prefix of one host, only when asked, capped by `max_pages`).
 - Never write a split that fails the coverage check unless `--force` is given.
 - Split rules are previewed with `docli inspect` and saved per source (`source.yaml`,
   `docs/config.md`).

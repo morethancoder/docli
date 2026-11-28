@@ -69,6 +69,22 @@ type Source struct {
 	// Covers maps a doc glob to the code paths those docs describe (relative
 	// to the git root), for docs without a `covers:` header of their own.
 	Covers map[string][]string `yaml:"covers,omitempty"`
+
+	// Site makes this a site source: every docs page of the site under a
+	// path prefix, in one source (nil: the URL is read as one page).
+	Site *Site `yaml:"site,omitempty"`
+}
+
+// DefaultMaxPages is the most pages a site source takes unless told more.
+const DefaultMaxPages = 100
+
+// Site is the rules of a site source.
+type Site struct {
+	// Under is the path prefix pages must have ("/docs/"). Empty means the
+	// path of the source's URL.
+	Under string `yaml:"under,omitempty"`
+	// MaxPages stops an add or sync that finds more pages than this.
+	MaxPages int `yaml:"max_pages"`
 }
 
 // Folder reports whether this is a local folder source.
@@ -153,6 +169,9 @@ func (s *Source) Defaults() {
 	if s.CheckEvery == "" {
 		s.CheckEvery = "24h"
 	}
+	if s.Site != nil && s.Site.MaxPages == 0 {
+		s.Site.MaxPages = DefaultMaxPages
+	}
 }
 
 // Validate reports rule errors before any work is done.
@@ -175,6 +194,18 @@ func (s *Source) Validate() error {
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file") {
 			return fmt.Errorf("invalid url %q (http, https or file)", s.URL)
+		}
+	}
+	if s.Site != nil {
+		u, err := url.Parse(s.URL)
+		if s.Folder() || err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			return fmt.Errorf("a site source needs an http or https url, got %q", s.URL)
+		}
+		if s.Site.MaxPages < 1 {
+			return fmt.Errorf("site.max_pages must be 1 or more, got %d", s.Site.MaxPages)
+		}
+		if s.Site.Under != "" && !strings.HasPrefix(s.Site.Under, "/") {
+			return fmt.Errorf("site.under must be a path that starts with /, got %q", s.Site.Under)
 		}
 	}
 	if s.Base != "" {

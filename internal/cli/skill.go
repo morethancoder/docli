@@ -77,6 +77,9 @@ Nothing is copied: every read sees the files as they are now, with no sync.
    and ` + "`--save`" + ` to keep the rules.
 3. ` + "`docli add <url> --json`" + `. A coverage failure (code ` + "`coverage`" + `) means text would be lost:
    fix the rules rather than passing --force.
+4. Docs spread over many pages with no whole-docs file: ` + "`docli add <docs-root-url> --site --json`" + ` takes
+   every page under that URL's path as one source (` + "`--under /docs/`" + ` names another prefix,
+   ` + "`--max-pages`" + ` raises the limit of 100). ` + "`data.site.skipped`" + ` lists pages left out and why.
 
 ## Output shape
 

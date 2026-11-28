@@ -32,6 +32,7 @@ type File struct {
 	Items   int    `json:"items,omitempty"` // INDEX only: entries listed
 	Total   int    `json:"total_tokens,omitempty"`
 	Level   int    `json:"level"`
+	page    string // the page the file comes from (its URL, no fragment)
 }
 
 // Plan is the full set of files for a source.
@@ -47,14 +48,15 @@ type builder struct {
 	src     *config.Source
 	doc     *outline.Document
 	files   []*File
-	anchors map[string]string // source anchor -> file path
+	anchors map[string]string // page URL + "#" + source anchor -> file path
+	pages   map[string]string // page URL -> the file or INDEX that holds the page
 	warns   []string
 	covered []string // text that landed in files, for coverage
 }
 
 // Build plans the files for a parsed document.
 func Build(doc *outline.Document, src *config.Source) *Plan {
-	b := &builder{src: src, doc: doc, anchors: map[string]string{}}
+	b := &builder{src: src, doc: doc, anchors: map[string]string{}, pages: map[string]string{}}
 	root := doc.Root
 	title := doc.Title
 	if title == "" {
@@ -92,6 +94,9 @@ func subtreeTokens(n *outline.Node) int {
 }
 
 func (b *builder) asFile(n *outline.Node) bool {
+	if n.Group {
+		return false
+	}
 	if len(n.Children) == 0 {
 		return true
 	}
@@ -110,44 +115,47 @@ func (b *builder) asFile(n *outline.Node) bool {
 func (b *builder) folder(n *outline.Node, title, dir, parentIndex string, level int) {
 	idx := &File{
 		Path: path.Join(dir, "INDEX.md"), Title: title, Kind: "index", Anchor: n.Anchor,
-		Source: b.sourceURL(n.Anchor), Parent: parentIndex, Index: true, Level: level,
+		Source: b.sourceURL(n), Parent: parentIndex, Index: true, Level: level, page: b.pageOf(n),
 	}
 	b.files = append(b.files, idx)
-	if n.Anchor != "" {
-		b.anchors[n.Anchor] = idx.Path
-	}
+	b.place(n, idx.Path)
 	used := map[string]bool{"index": true, "_overview": true}
 	if strings.TrimSpace(n.Body) != "" {
 		ov := &File{
 			Path: path.Join(dir, "_overview.md"), Title: title, Kind: "overview", Anchor: n.Anchor,
-			Source: b.sourceURL(n.Anchor), Parent: idx.Path, Body: n.Body, Level: level,
+			Source: b.sourceURL(n), Parent: idx.Path, Body: n.Body, Level: level, page: b.pageOf(n),
 		}
 		b.files = append(b.files, ov)
 		b.covered = append(b.covered, n.Body)
 	}
-	if level > 0 || b.doc.TitleInContent {
+	if !n.Synthetic && (level > 0 || b.doc.TitleInContent) {
 		b.covered = append(b.covered, title)
 	}
 	for _, c := range n.Children {
 		if b.asFile(c) {
-			slug := unique(outline.Slug(c.Title), used)
+			slug := c.Slug
+			if slug == "" {
+				slug = outline.Slug(c.Title)
+			}
+			slug = unique(slug, used)
 			f := &File{
 				Path: path.Join(dir, slug+".md"), Title: c.Title, Kind: b.src.KindOf(c.Title, n.Title),
-				Anchor: c.Anchor, Source: b.sourceURL(c.Anchor), Parent: idx.Path,
-				Body: renderSubtree(c), Level: level + 1,
+				Anchor: c.Anchor, Source: b.sourceURL(c), Parent: idx.Path,
+				Body: renderSubtree(c), Level: level + 1, page: b.pageOf(c),
 			}
 			b.files = append(b.files, f)
-			b.covered = append(b.covered, c.Title, f.Body)
-			outline.Walk(c, func(x *outline.Node) {
-				if x.Anchor != "" {
-					if _, ok := b.anchors[x.Anchor]; !ok {
-						b.anchors[x.Anchor] = f.Path
-					}
-				}
-			})
+			if !c.Synthetic {
+				b.covered = append(b.covered, c.Title)
+			}
+			b.covered = append(b.covered, f.Body)
+			outline.Walk(c, func(x *outline.Node) { b.place(x, f.Path) })
 			continue
 		}
-		fslug := unique(strings.ToLower(outline.Slug(c.Title)), used)
+		fslug := c.Slug
+		if fslug == "" {
+			fslug = strings.ToLower(outline.Slug(c.Title))
+		}
+		fslug = unique(fslug, used)
 		b.folder(c, c.Title, path.Join(dir, fslug), idx.Path, level+1)
 	}
 }
@@ -186,18 +194,47 @@ func unique(slug string, used map[string]bool) string {
 	return s
 }
 
-func (b *builder) sourceURL(anchor string) string {
-	if anchor == "" {
-		return b.doc.URL
+// pageOf is the URL of the page a node comes from: the document's, or in a
+// site source the URL set on the node or the nearest node above it.
+func (b *builder) pageOf(n *outline.Node) string {
+	for x := n; x != nil; x = x.Parent {
+		if x.URL != "" {
+			return x.URL
+		}
 	}
-	return b.doc.URL + "#" + anchor
+	return b.doc.URL
+}
+
+// place records where a node landed, for link rewriting. The first file
+// that holds a page or an anchor keeps it.
+func (b *builder) place(n *outline.Node, file string) {
+	page := pageKey(b.pageOf(n))
+	if n.URL != "" || n.Parent == nil {
+		if _, ok := b.pages[page]; !ok {
+			b.pages[page] = file
+		}
+	}
+	if n.Anchor != "" {
+		if _, ok := b.anchors[page+"#"+n.Anchor]; !ok {
+			b.anchors[page+"#"+n.Anchor] = file
+		}
+	}
+}
+
+// pageKey makes "/docs/a" and "/docs/a/" the same page.
+func pageKey(u string) string { return strings.TrimRight(u, "/") }
+
+func (b *builder) sourceURL(n *outline.Node) string {
+	if n.Anchor == "" {
+		return b.pageOf(n)
+	}
+	return b.pageOf(n) + "#" + n.Anchor
 }
 
 var linkRe = regexp.MustCompile(`\]\(([^)\s]+)((?:\s+"[^"]*")?)\)`)
 
 // rewriteLinks points links to sections of this source at the local files.
 func (b *builder) rewriteLinks() {
-	base := b.doc.URL
 	for _, f := range b.files {
 		if f.Index || f.Body == "" {
 			continue
@@ -207,16 +244,23 @@ func (b *builder) rewriteLinks() {
 			sub := linkRe.FindStringSubmatch(m)
 			target, title := sub[1], sub[2]
 			page, frag, _ := strings.Cut(target, "#")
-			if page != base && page != "" {
-				return m
+			if page == "" {
+				page = f.page
 			}
-			local := ""
-			if frag == "" {
-				local = "INDEX.md"
-			} else if p, ok := b.anchors[frag]; ok {
-				local = p
-			} else {
-				return m
+			page = pageKey(page)
+			home, known := b.pages[page]
+			if !known {
+				return m // not a page of this source
+			}
+			local := home
+			if frag != "" {
+				if p, ok := b.anchors[page+"#"+frag]; ok {
+					local = p
+				} else if page == pageKey(f.page) {
+					return m // an anchor of this page that is no heading
+				} else {
+					frag = "" // another page of the site: link to the page
+				}
 			}
 			if local == f.Path && frag != "" && frag != f.Anchor {
 				return "](#" + frag + title + ")" // a heading inside this file

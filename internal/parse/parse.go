@@ -40,6 +40,28 @@ type Result struct {
 	Parser   string
 	Rendered bool   // loaded through the headless browser
 	Note     string // why the browser was used, when it was
+	// Site is set for a site source: the pages found and the ones left out.
+	Site *SiteReport
+}
+
+// SiteReport says how the pages of a site source were found and which were
+// left out.
+type SiteReport struct {
+	FoundBy string        `json:"found_by"` // "sitemap" or "links"
+	Under   string        `json:"under"`    // the path prefix pages must have
+	Found   int           `json:"found"`    // pages found under the prefix
+	Pages   int           `json:"pages"`    // pages in the source
+	Skipped []SkippedPage `json:"skipped"`
+}
+
+// SkippedPage is a page of a site that is not in the source.
+type SkippedPage struct {
+	URL string `json:"url"`
+	// Why: "load" (it could not be fetched or parsed), "coverage" (its split
+	// would lose or repeat text; --force writes it) or "empty" (no text of
+	// its own: a list of links, or the page a site shows for a missing one).
+	Why    string `json:"why"`
+	Reason string `json:"reason"`
 }
 
 // Load fetches and parses a source by its rules.

@@ -26,6 +26,31 @@ later `sync` and stale check reuses them. Change them in one of these ways:
 | `changelog` | | title of the section whose children are dated entries; `docli changelog` reads them. |
 | `check_every` | `24h` | how old the last stale check may be before a read starts a new one (Go duration). |
 
+## Site sources
+
+`docli add <url> --site` writes a `site` block: the source is every docs page of the site under one
+path prefix, not one page.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `site.under` | the path of `url` | path prefix a page must have, e.g. `/docs/` (`--under`). Only pages of the same host count. |
+| `site.max_pages` | `100` | an add or sync that finds more pages stops before writing (`--max-pages`). |
+
+- Pages come from `/sitemap.xml` (index files too; an entry written with another host, such as a
+  generator's placeholder, is read from the real host). With no sitemap, or none of its pages under the
+  prefix, docli follows links under the prefix, starting at `url`.
+- Folders mirror the URL path below the prefix. Each page is split by the rules above; `selector`, `drop`
+  and `render` apply to every page. At most 4 pages load at once.
+- A page is left out, and listed in the result, when it does not load, when its split fails the coverage
+  check (`--force` writes it), or when it has under 150 letters of text outside links (a category page of
+  links, or the page a site shows for a missing address).
+- Trap: a sync fails, and writes nothing, when a page the source already holds does not load, because
+  writing would delete that page's files over what is usually a network error. `--force` writes without it.
+- Trap: the stale check of a site source fetches every page, so a read never runs it inside its budget;
+  it goes straight to the background `docli check`.
+- A versioned site lists old versions under the same prefix (`/docs/1.x/…`): narrow with `--under`, or
+  raise `--max-pages`.
+
 ## Folder sources
 
 `docli add <folder>` writes a `source.yaml` with `dir` instead of `url`. These fields apply:

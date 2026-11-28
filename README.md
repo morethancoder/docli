@@ -77,6 +77,7 @@ docli can't find it.
 
 ```
 add <url|file>      download a source and split it into indexed files
+add <url> --site    every docs page of a site under the URL's path, as one source
 add <folder>        index a local folder of markdown in place (no copies)
 inspect <url|name>  preview the split (tree, sizes, coverage) without writing
 sync [name...]      re-fetch and rewrite only what changed
@@ -109,6 +110,20 @@ Global flags: `--json`, `--path <dir>` (default `./.docli`), `--global`, `--late
   global ones. `--latest` syncs a global source only when the read works on that one source (named,
   or the source of a `show` answer); over many sources it syncs the project's alone.
 - `--path` names one folder and turns the fallback off. `--global` and `--path` can't be used together.
+
+## A whole docs site
+
+```sh
+docli inspect https://x.dev/docs/ --site      # the pages found and the split; writes nothing
+docli add https://x.dev/docs/ --site          # every page under /docs/ as one source
+docli add https://x.dev/ --site --under /guide/ --max-pages 300
+```
+
+For docs spread over many pages with no whole-docs file. Pages come from `/sitemap.xml`, or from
+following links when there is none; only pages of that host under the path are taken, 100 at most
+unless `--max-pages` says more. Folders mirror the URL paths, each file names its own page, and
+links between pages point at the local files. A page that fails to load or to split is skipped
+and listed; the rest is written. `docli sync` finds the pages again. Details: `docs/config.md`.
 
 ## Local folders
 

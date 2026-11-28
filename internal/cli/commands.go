@@ -17,6 +17,7 @@ import (
 	"github.com/morethancoder/docli/internal/config"
 	"github.com/morethancoder/docli/internal/engine"
 	"github.com/morethancoder/docli/internal/outline"
+	"github.com/morethancoder/docli/internal/parse"
 	"github.com/morethancoder/docli/internal/plan"
 	"github.com/morethancoder/docli/internal/store"
 	"github.com/morethancoder/docli/internal/tui"
@@ -149,6 +150,9 @@ type ruleFlags struct {
 	preset, base                   string
 	drop, include, ignore          []string
 	fileLevel, maxTokens, collapse int
+	site                           bool
+	under                          string
+	maxPages                       int
 }
 
 func (r *ruleFlags) bind(cmd *cobra.Command) {
@@ -163,6 +167,9 @@ func (r *ruleFlags) bind(cmd *cobra.Command) {
 	f.IntVar(&r.fileLevel, "file-level", 0, "heading level that becomes one file (0 = by size)")
 	f.IntVar(&r.maxTokens, "max-tokens", 0, "split a section further when it is over this many tokens")
 	f.IntVar(&r.collapse, "collapse-tokens", 0, "keep a section with sub-headings as one file under this size")
+	f.BoolVar(&r.site, "site", false, "take every docs page of the site under the URL's path as one source (pages from /sitemap.xml, else by following links)")
+	f.StringVar(&r.under, "under", "", "site source: the path prefix pages must have, e.g. /docs/ (default: the URL's path)")
+	f.IntVar(&r.maxPages, "max-pages", config.DefaultMaxPages, "site source: stop when the site has more pages than this")
 	f.StringSliceVar(&r.include, "include", nil, "folder source: only files matching this glob, e.g. 'guides/**' (repeatable)")
 	f.StringSliceVar(&r.ignore, "ignore", nil, "folder source: skip files matching this glob, e.g. 'drafts' or '**/*.mdx' (repeatable)")
 }
@@ -257,6 +264,19 @@ func (a *app) resolve(cmd *cobra.Command, arg string, r *ruleFlags) (*config.Sou
 	if f.Changed("ignore") {
 		src.Ignore = r.ignore
 	}
+	if f.Changed("site") && !r.site {
+		src.Site = nil
+	} else if r.site || f.Changed("under") || f.Changed("max-pages") {
+		if src.Site == nil {
+			src.Site = &config.Site{}
+		}
+		if f.Changed("under") {
+			src.Site.Under = r.under
+		}
+		if f.Changed("max-pages") {
+			src.Site.MaxPages = r.maxPages
+		}
+	}
 	src.Defaults()
 	if err := src.Validate(); err != nil {
 		return nil, false, errf("usage", "%v", err)
@@ -276,6 +296,7 @@ type AddData struct {
 	Warnings    []string            `json:"warnings"`
 	Suggestions []engine.Suggestion `json:"suggestions,omitempty"` // where the docs may be, when the page looks like a landing page
 	SourceKind  string              `json:"source_kind"`           // web, or local for a folder source
+	Site        *parse.SiteReport   `json:"site,omitempty"`        // site sources: pages found, written and skipped
 	Folder      string              `json:"folder,omitempty"`      // folder sources: the folder indexed in place
 }
 
@@ -296,7 +317,12 @@ Narrow it with --include and --ignore.
 
 docli reads one page per source. Give it the page that holds the docs, not the
 site's home page: a whole-docs file (/llms-full.txt, /docs.md) is best. If the
-page looks like a landing page, add lists likely docs URLs (data.suggestions).`,
+page looks like a landing page, add lists likely docs URLs (data.suggestions).
+
+A site with no whole-docs file: --site (docli add https://x.dev/docs/ --site)
+takes every page under the URL's path as one source, with folders that mirror
+the URL paths. Pages come from /sitemap.xml, else from following links. A page
+that fails to load or to split is skipped and listed (data.site.skipped).`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			src, _, err := a.resolve(cmd, args[0], &r)
@@ -320,7 +346,9 @@ page looks like a landing page, add lists likely docs URLs (data.suggestions).`,
 			d := addData(a, res, l)
 			d.Suggestions = engine.Suggest(context.Background(), l)
 			landing := engine.Thin(l)
-			a.hint = suggestHint(a, d.Suggestions, landing)
+			if h := suggestHint(a, d.Suggestions, landing); h != "" {
+				a.hint = h
+			}
 			return a.emit(d, func(w io.Writer) {
 				mark := styled(a, okS, "✓")
 				switch {
@@ -332,6 +360,7 @@ page looks like a landing page, add lists likely docs URLs (data.suggestions).`,
 				fmt.Fprintf(w, "%s %s v%d · %d files · %s → %s\n", mark, styled(a, boldS, src.Name),
 					res.Version, res.Files, tok(res.Tokens), a.rel(d.Dir))
 				printLoadInfo(a, w, d)
+				printSite(a, w, d.Site)
 				printSuggestions(a, w, d.Suggestions, landing)
 				fmt.Fprintf(w, "\nNext: read %s, or `docli show <name>`\n", a.rel(filepath.Join(d.Dir, "INDEX.md")))
 			})
@@ -347,8 +376,32 @@ func addData(a *app, res *store.Result, l *engine.Loaded) AddData {
 	if w == nil {
 		w = []string{}
 	}
+	a.siteHint(l.Result.Site)
 	return AddData{Result: res, Scope: a.scope, Dir: a.store.Dir(res.Source), Parser: l.Result.Parser, Rendered: l.Result.Rendered,
-		Note: l.Result.Note, Coverage: l.Plan.Coverage, Warnings: w, SourceKind: store.KindWeb}
+		Note: l.Result.Note, Coverage: l.Plan.Coverage, Warnings: w, SourceKind: store.KindWeb, Site: l.Result.Site}
+}
+
+// printSite says how many pages a site source has and lists the skipped ones.
+func printSite(a *app, w io.Writer, rep *parse.SiteReport) {
+	if rep == nil {
+		return
+	}
+	fmt.Fprintf(w, "  %s\n", styled(a, dimS, fmt.Sprintf("site: %d of %d pages under %s (found by %s)", rep.Pages, rep.Found, rep.Under, rep.FoundBy)))
+	for i, s := range rep.Skipped {
+		if i == 10 {
+			fmt.Fprintf(w, "  %s\n", styled(a, dimS, fmt.Sprintf("… and %d more skipped (see --json)", len(rep.Skipped)-10)))
+			break
+		}
+		fmt.Fprintf(w, "  %s %s: %s\n", styled(a, warnS, "skipped:"), s.URL, s.Reason)
+	}
+}
+
+// siteHint tells the agent what to do about a site source that found a
+// single page: the prefix is probably one page, not the docs root.
+func (a *app) siteHint(rep *parse.SiteReport) {
+	if rep != nil && rep.Found == 1 && a.hint == "" {
+		a.hint = fmt.Sprintf("only one page is under %s. To take more of the site, name the docs root: `--under /docs/` (or give its URL)", rep.Under)
+	}
 }
 
 // suggestHint is the envelope hint for a page that split into few files.
@@ -412,6 +465,7 @@ type InspectData struct {
 	Coverage    plan.Coverage       `json:"coverage"`
 	Warnings    []string            `json:"warnings"`
 	Suggestions []engine.Suggestion `json:"suggestions,omitempty"`
+	Site        *parse.SiteReport   `json:"site,omitempty"` // site sources: pages found, planned and skipped
 	landing     bool                // the page looks like a landing page, not an overview
 	Tree        []*PlanNode         `json:"tree"`
 }
@@ -477,6 +531,7 @@ and sync reuse them.`,
 				saved = true
 			}
 			d := inspectData(src, saved, l, depth)
+			a.siteHint(d.Site)
 			d.Suggestions = engine.Suggest(context.Background(), l)
 			d.landing = engine.Thin(l)
 			if !d.Coverage.OK {
@@ -487,7 +542,9 @@ and sync reuse them.`,
 				}
 				return &Error{Code: "coverage", Msg: (&engine.CoverageError{Coverage: d.Coverage}).Error(), Details: d}
 			}
-			a.hint = suggestHint(a, d.Suggestions, d.landing)
+			if h := suggestHint(a, d.Suggestions, d.landing); h != "" {
+				a.hint = h
+			}
 			return a.emit(d, func(w io.Writer) { printInspect(a, w, d) })
 		},
 	}
@@ -500,7 +557,7 @@ and sync reuse them.`,
 func inspectData(src *config.Source, saved bool, l *engine.Loaded, depth int) InspectData {
 	d := InspectData{Source: src, Saved: saved, Parser: l.Result.Parser, Rendered: l.Result.Rendered,
 		Note: l.Result.Note, Title: l.Result.Doc.Title, Headings: map[string]int{}, Coverage: l.Plan.Coverage,
-		Warnings: l.Plan.Warnings}
+		Warnings: l.Plan.Warnings, Site: l.Result.Site}
 	if d.Warnings == nil {
 		d.Warnings = []string{}
 	}
@@ -556,6 +613,7 @@ func printInspect(a *app, w io.Writer, d InspectData) {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, coverageLine(a, d.Coverage))
+	printSite(a, w, d.Site)
 	for _, warn := range d.Warnings {
 		fmt.Fprintf(w, "%s %s\n", styled(a, warnS, "warning:"), warn)
 	}
@@ -655,6 +713,7 @@ func cmdSync(a *app) *cobra.Command {
 					for _, p := range limitList(d.Removed, 10) {
 						fmt.Fprintf(w, "  %s %s\n", styled(a, delS, "-"), p)
 					}
+					printSite(a, w, d.Site)
 					if d.Version > 1 && d.SourceKind != store.KindLocal {
 						fmt.Fprintf(w, "  see the changes: docli diff %s --since %d\n", d.Source, d.Version-1)
 					}

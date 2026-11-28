@@ -38,6 +38,9 @@ type checkRun struct {
 	done  chan struct{}
 	state *store.State
 	err   error
+	// background: not started here. A site source is many pages, so its
+	// check never runs inside the read budget.
+	background bool
 }
 
 // checker runs the stale checks of one command.
@@ -76,8 +79,11 @@ func (a *app) beginChecks(refs []srcRef) {
 			}
 			continue
 		}
-		r := &checkRun{ref: ref, done: make(chan struct{})}
+		r := &checkRun{ref: ref, done: make(chan struct{}), background: src.Site != nil}
 		c.runs = append(c.runs, r)
+		if r.background {
+			continue
+		}
 		go func() {
 			defer close(r.done)
 			r.state, r.err = engine.Check(ctx, ref.St, ref.Name)
@@ -96,6 +102,10 @@ func (a *app) finishChecks() []StaleNote {
 		deadline := time.After(time.Until(c.start.Add(Budget)))
 		var late []*checkRun
 		for _, r := range c.runs {
+			if r.background {
+				late = append(late, r)
+				continue
+			}
 			select {
 			case <-r.done:
 			case <-deadline:

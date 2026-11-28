@@ -36,7 +36,8 @@ markdown (indexed in place, always read as the files are now).
   (` + "`docli sync <source>`" + `, or add ` + "`--latest`" + `). ` + "`may_stale`" + `: the code a local doc covers changed
   after the doc, so check it against the code before relying on it.
 - Add: ` + "`docli add <url>`" + ` for a docs page, ` + "`docli add <folder> --name <n>`" + ` for a folder of
-  markdown; ` + "`docli inspect`" + ` previews either.
+  markdown; ` + "`docli inspect`" + ` previews either. Docs spread over many pages:
+  ` + "`docli add <docs-root-url> --site`" + ` takes every page under that path as one source.
 - A local doc names the code it describes in its YAML header (` + "`covers: [path/or/glob/**]`" + `), so
   docli can flag it when that code changes.
 

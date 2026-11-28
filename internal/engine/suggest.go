@@ -42,7 +42,7 @@ var wholeDocs = []struct{ path, why string }{
 // any docs path (/docs, /components …) that split into only a few files. A
 // short page under a docs path (one component) is real docs.
 func Thin(l *Loaded) bool {
-	if l.Result.Parser != "html" || !few(l) {
+	if l.Result.Site != nil || l.Result.Parser != "html" || !few(l) {
 		return false
 	}
 	u, err := url.Parse(l.Result.Raw.URL)
@@ -78,7 +78,7 @@ func few(l *Loaded) bool {
 // /docs/introduction) counts too. A deeper short page (one component) gets
 // nothing. Files are checked over the network, 5 s at most.
 func Suggest(ctx context.Context, l *Loaded) []Suggestion {
-	if !few(l) {
+	if l.Result.Site != nil || !few(l) { // a site source already holds the site's pages
 		return nil
 	}
 	page, err := url.Parse(l.Result.Raw.URL)
