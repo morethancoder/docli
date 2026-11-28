@@ -69,11 +69,15 @@ docli can't find it.
   Telegram's "Recent changes").
 - **Shares docs across projects.** `docli add --global <url>` stores docs in `~/.docli` (or
   `$DOCLI_HOME`). Every project can read them, and they stay local.
+- **Indexes your own docs in place.** `docli add docs --name project-docs` makes one source from a
+  folder of markdown. Nothing is copied: reads see the files as they are now, and a big file is
+  served one section at a time. See [Local folders](#local-folders).
 
 ## Commands
 
 ```
 add <url|file>      download a source and split it into indexed files
+add <folder>        index a local folder of markdown in place (no copies)
 inspect <url|name>  preview the split (tree, sizes, coverage) without writing
 sync [name...]      re-fetch and rewrite only what changed
 list                sources in this project and the global store
@@ -82,10 +86,11 @@ show <ref>          one section by title, path or folder (folder → its INDEX)
 search <query>      by name first, then by content
 diff [source]       changes since a version or date
 changelog [source]  the source's own dated changelog
-check [name...]     check for upstream changes now (never syncs)
+check [name...]     check for upstream changes and stale local docs now (never syncs)
 browse [source]     interactive terminal UI
-remove <name>       delete a source
-skill               write a Claude Code skill that teaches agents to use docli
+remove <name>       delete a source (a folder source: only its index)
+agents              add docli's guide to AGENTS.md, for any coding agent
+skill               the same guide as a Claude Code skill (optional)
 version             version, commit, build date and platform
 update              replace docli with the latest release (--check only reports)
 ```
@@ -104,6 +109,43 @@ Global flags: `--json`, `--path <dir>` (default `./.docli`), `--global`, `--late
   global ones. `--latest` syncs a global source only when the read works on that one source (named,
   or the source of a `show` answer); over many sources it syncs the project's alone.
 - `--path` names one folder and turns the fallback off. `--global` and `--path` can't be used together.
+
+## Local folders
+
+```sh
+docli add docs --name project-docs            # every .md, .markdown and .mdx under docs/
+docli add notes --ignore drafts --ignore '**/*.mdx'
+docli show project-docs billing               # a small file whole, a big one as an outline
+docli show project-docs billing.md/Refunds    # one section: only its lines
+docli search refund window                    # local and web sources in one call
+```
+
+- **In place.** `.docli/<name>/` holds only the rules, docli's record and generated `INDEX.md`
+  maps. The real files are the only copy, and docli never writes in your folder. Dot-folders,
+  `node_modules` and symlinks are skipped.
+- **Always current.** Every read hashes the folder first (no network), so an edit, a new file or
+  a deleted file shows on the next command with no `sync`. `sync` and `check` only report what
+  changed since the saved index.
+- **Cheap.** A file up to `collapse_tokens` (1500) is one entry. A bigger file is split by its
+  headings under the same rules as web sources; `show` gives the real file and the line range
+  (`origin`, `lines`), and a search hit gives a `line` that matches `grep -n`.
+- **Honest about age.** Every search hit carries `source_kind` (`local` or `web`) and
+  `updated_at`: a local doc's last commit (or its file time when it has uncommitted edits), a web
+  source's last sync.
+- **Doc against code.** A doc can name the code it describes in its YAML header:
+
+  ```yaml
+  ---
+  covers: [backend/billing/**, backend/api/invoices.go]
+  ---
+  ```
+
+  When one of those paths has a git commit newer than the doc's last edit, reads of that doc and
+  `docli check` add a `may_stale` note with the path that moved and both dates. docli reports it
+  and never edits the doc. Paths are relative to the git root; `source.yaml` can hold the same
+  list for docs without a header ([docs/config.md](docs/config.md)).
+- `diff` and `changelog` do not apply: nothing is copied, so the history is in git.
+- `docli list --files --json` adds the tokens of each real file, for context-budget tools.
 
 ## For agents
 
@@ -137,10 +179,11 @@ A good read loop:
 1. `docli tree --json` or read `.docli/<source>/INDEX.md`.
 2. `docli show <name> --json`, or open the file directly.
 3. If `stale` reports `stale`, run `docli sync <source>`, or repeat the read with `--latest`.
+   If it reports `may_stale`, check that local doc against the code it covers.
 
-`docli skill` writes `.claude/skills/docli/SKILL.md`, which teaches Claude Code this workflow
-(`docli skill --global` writes `~/.claude/skills/docli/SKILL.md`, for every project). Results of
-`list`, `show` and `search` carry `scope`: `project` or `global`.
+`docli agents` adds a short docli block to the project's `AGENTS.md`, the file any coding agent
+reads; a later run replaces only that block. For Claude Code, `docli skill` writes the fuller guide
+as a skill (optional). Results of `list`, `show` and `search` carry `scope`: `project` or `global`.
 
 ## Tuning a source
 

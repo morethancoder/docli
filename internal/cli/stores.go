@@ -97,6 +97,7 @@ func (a *app) openStores() error {
 		a.scope = scopeGlobal // running in the home folder: one store
 	default:
 		a.fallback = store.Open(groot)
+		a.fallback.ReadOnly = true // a read never saves to the global store
 	}
 	return nil
 }

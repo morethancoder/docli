@@ -15,6 +15,7 @@ type Node struct {
 	Title    string  // heading text, plain
 	Level    int     // 1-6 for headings, 0 for the document root
 	Anchor   string  // fragment id in the source (without '#'), may be empty
+	Line     int     // 1-based line of the heading in the source file (markdown only; 0 when unknown)
 	Body     string  // markdown content directly under this heading (no heading line)
 	Children []*Node // sub-headings, in source order
 	Parent   *Node   `json:"-"`
@@ -71,6 +72,13 @@ func (b *Builder) Heading(level int, title, anchor string) {
 	n := &Node{Title: title, Level: level, Anchor: anchor, Parent: p}
 	p.Children = append(p.Children, n)
 	b.stack = append(b.stack, n)
+}
+
+// SetLine records the source line of the heading opened last.
+func (b *Builder) SetLine(line int) {
+	if c := b.cur(); c != b.root {
+		c.Line = line
+	}
 }
 
 // Content appends markdown to the current section.

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -170,5 +171,42 @@ func TestSearchAcrossStores(t *testing.T) {
 	}
 	if hits, _ := m.search("createWidget", "", 1); len(hits) != 1 || hits[0].Source != "sdk" {
 		t.Errorf("limit 1: %v", hits)
+	}
+}
+
+// A folder source (local markdown indexed in place) browses like any other:
+// the big file is a folder of its sections, and a section shows its lines.
+func TestBrowseFolderSource(t *testing.T) {
+	project := t.TempDir()
+	docs := filepath.Join(project, "docs")
+	if err := os.MkdirAll(docs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	big := "# Billing\n\nIntro.\n\n## Plans\n\n" + strings.Repeat("Plans text. ", 400) + "\n\n## Refunds\n\nThe refund window is 14 days.\n\n" +
+		strings.Repeat("Refund text. ", 400) + "\n"
+	if err := os.WriteFile(filepath.Join(docs, "billing.md"), []byte(big), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := store.Open(filepath.Join(project, store.DirName))
+	src := &config.Source{Name: "pd", Dir: "docs"}
+	src.Defaults()
+	if err := st.SaveConfig(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Reindex(src); err != nil {
+		t.Fatal(err)
+	}
+	m, err := newModel([]Source{{Name: "pd", Store: st}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send(m, tea.WindowSizeMsg{Width: 90, Height: 30})
+	send(m, key("enter")) // into the source
+	pick(t, m, "Billing", true)
+	send(m, key("enter")) // into the file's sections
+	pick(t, m, "Refunds", false)
+	send(m, key("enter"))
+	if s := screen(m); m.mode != modeFile || !strings.Contains(s, "The refund window is 14 days") {
+		t.Fatalf("section view (mode %d):\n%s", m.mode, s)
 	}
 }

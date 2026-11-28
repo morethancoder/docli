@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,7 +27,7 @@ type KindRule struct {
 // Source is one doc source and the rules for splitting it.
 type Source struct {
 	Name string `yaml:"name"`
-	URL  string `yaml:"url"`
+	URL  string `yaml:"url,omitempty"`
 	// Format: auto | html | markdown. auto decides from the response.
 	Format string `yaml:"format"`
 	// Render: auto | static | browser. browser loads the page in headless
@@ -56,6 +57,83 @@ type Source struct {
 	// CheckEvery is how old the last check may get before a read starts a
 	// background stale check (Go duration, e.g. 24h).
 	CheckEvery string `yaml:"check_every"`
+
+	// Dir makes this a folder source: every markdown file under the folder is
+	// indexed in place (nothing is copied). Relative to the project root (the
+	// folder that holds .docli), or absolute.
+	Dir string `yaml:"dir,omitempty"`
+	// Include and Ignore are glob patterns on paths inside Dir ("**" spans
+	// folders; a bare name matches at any depth). Folder sources only.
+	Include []string `yaml:"include,omitempty"`
+	Ignore  []string `yaml:"ignore,omitempty"`
+	// Covers maps a doc glob to the code paths those docs describe (relative
+	// to the git root), for docs without a `covers:` header of their own.
+	Covers map[string][]string `yaml:"covers,omitempty"`
+}
+
+// Folder reports whether this is a local folder source.
+func (s *Source) Folder() bool { return s.Dir != "" }
+
+// Match reports whether a glob pattern matches rel, a slash-separated path
+// inside a folder. "**" spans any number of folders. A pattern with no slash
+// matches a file or folder name at any depth; any other pattern matches the
+// whole path or one of its leading folders.
+func Match(pattern, rel string) bool {
+	ps := strings.Split(strings.Trim(pattern, "/"), "/")
+	ns := strings.Split(rel, "/")
+	if len(ps) == 1 && ps[0] != "**" {
+		for _, n := range ns {
+			if ok, _ := path.Match(ps[0], n); ok {
+				return true
+			}
+		}
+		return false
+	}
+	for i := len(ns); i >= 1; i-- {
+		if globSegs(ps, ns[:i]) {
+			return true
+		}
+	}
+	return false
+}
+
+func globSegs(pat, name []string) bool {
+	for len(pat) > 0 {
+		if pat[0] == "**" {
+			for i := 0; i <= len(name); i++ {
+				if globSegs(pat[1:], name[i:]) {
+					return true
+				}
+			}
+			return false
+		}
+		if len(name) == 0 {
+			return false
+		}
+		if ok, _ := path.Match(pat[0], name[0]); !ok {
+			return false
+		}
+		pat, name = pat[1:], name[1:]
+	}
+	return len(name) == 0
+}
+
+// Wanted applies the include and ignore patterns to a path inside Dir.
+func (s *Source) Wanted(rel string) bool {
+	for _, p := range s.Ignore {
+		if Match(p, rel) {
+			return false
+		}
+	}
+	if len(s.Include) == 0 {
+		return true
+	}
+	for _, p := range s.Include {
+		if Match(p, rel) {
+			return true
+		}
+	}
+	return false
 }
 
 // Defaults fills unset fields.
@@ -82,9 +160,22 @@ func (s *Source) Validate() error {
 	if s.Name == "" || strings.ContainsAny(s.Name, `/\ `) || strings.HasPrefix(s.Name, ".") {
 		return fmt.Errorf("invalid source name %q (use letters, digits, dashes)", s.Name)
 	}
-	u, err := url.Parse(s.URL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file") {
-		return fmt.Errorf("invalid url %q (http, https or file)", s.URL)
+	if s.Folder() {
+		for _, p := range append(append([]string{}, s.Include...), s.Ignore...) {
+			for _, seg := range strings.Split(p, "/") {
+				if _, err := path.Match(seg, ""); err != nil || p == "" {
+					return fmt.Errorf("bad include/ignore pattern %q", p)
+				}
+			}
+		}
+	} else {
+		if len(s.Include)+len(s.Ignore)+len(s.Covers) > 0 {
+			return fmt.Errorf("include, ignore and covers apply to folder sources only")
+		}
+		u, err := url.Parse(s.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file") {
+			return fmt.Errorf("invalid url %q (http, https or file)", s.URL)
+		}
 	}
 	if s.Base != "" {
 		if b, err := url.Parse(s.Base); err != nil || (b.Scheme != "http" && b.Scheme != "https") {
@@ -297,4 +388,13 @@ func PresetNames() []string {
 		out = append(out, p.src.Name)
 	}
 	return out
+}
+
+// NameFromDir names a folder source after its folder (".claude/docs" gives
+// "docs").
+func NameFromDir(dir string) string {
+	if n := kebab(filepath.Base(filepath.Clean(dir))); n != "" {
+		return n
+	}
+	return "docs"
 }

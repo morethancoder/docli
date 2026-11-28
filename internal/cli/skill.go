@@ -12,7 +12,7 @@ import (
 // SkillText is the agent skill written by `docli skill`.
 const SkillText = `---
 name: docli
-description: Read third-party docs cheaply from .docli/ instead of loading whole pages. Use when you need an API, method, type, option or changelog entry from a docs source that docli has downloaded, or when you want to add a new docs source for this project.
+description: Read docs cheaply through docli instead of loading whole pages or files, both third-party docs downloaded into .docli/ and this project's own markdown folders indexed in place. Use when you need an API, method, type, option, changelog entry or project fact from a source docli has, or when you want to add a docs source.
 ---
 
 # docli: small indexed docs
@@ -35,6 +35,21 @@ Never fetch or read a whole docs page into context; ask docli for one piece.
 
 Links inside files are relative paths to other files, so follow them with Read.
 
+## Local folders
+
+A source can be a folder of this project's own markdown (` + "`docli add docs --name project-docs`" + `).
+Nothing is copied: every read sees the files as they are now, with no sync.
+
+- A small file comes back whole. A big one comes back as an outline; name a section to get only
+  its lines: ` + "`docli show project-docs billing.md/refunds`" + `.
+- ` + "`show`" + ` gives ` + "`origin`" + ` (the real file) and ` + "`lines`" + `; a search hit gives ` + "`origin`" + ` and a ` + "`line`" + ` counted
+  in that file. Edit the real file, never anything under ` + "`.docli/`" + `.
+- Every hit has ` + "`source_kind`" + ` (` + "`web`" + ` or ` + "`local`" + `) and ` + "`updated_at`" + `, so you can say how fresh a fact is.
+- A doc can list the code it describes in its YAML header: ` + "`covers: [backend/billing/**]`" + `.
+  When that code has a commit newer than the doc, the reply's ` + "`stale`" + ` list has a ` + "`may_stale`" + `
+  note for it: check the doc against the code before relying on it. docli never edits docs.
+- ` + "`diff`" + ` and ` + "`changelog`" + ` do not apply to a folder source; its history is in git.
+
 ## Two stores
 
 - ` + "`./.docli`" + ` holds this project's docs. ` + "`~/.docli`" + ` (or ` + "`$DOCLI_HOME`" + `) holds docs shared by
@@ -46,7 +61,7 @@ Links inside files are relative paths to other files, so follow them with Read.
 
 ## Keep it current
 
-- Every --json reply has a ` + "`stale`" + ` list. If a source shows ` + "`\"status\": \"stale\"`" + `,
+- Every --json reply has a ` + "`stale`" + ` list. If a web source shows ` + "`\"status\": \"stale\"`" + `,
   run ` + "`docli sync <source> --json`" + ` (or add ` + "`--latest`" + ` to the read command) before relying on it.
 - ` + "`docli diff <source> --since <version|YYYY-MM-DD> --json`" + ` shows what changed.
 - ` + "`docli changelog <source> --since YYYY-MM-DD --json`" + ` lists the source's own dated changes.
@@ -76,7 +91,7 @@ func cmdSkill(a *app) *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
 		Use:   "skill",
-		Short: "Write a Claude Code skill that teaches agents to use docli",
+		Short: "Write docli's guide as a Claude Code skill (optional; `docli agents` covers any agent)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if out == "" {

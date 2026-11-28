@@ -40,6 +40,8 @@ type app struct {
 	spawn       func(root string, names []string) error // starts the background check; tests replace it
 	newUpdater  func() *update.Client                   // tests point update at a fake release server
 	exePath     string                                  // tests: the binary update replaces
+	gits        map[string]*docGit                      // git view per folder source, opened once
+	noted       map[string]bool                         // docs already given a may_stale note
 }
 
 // Envelope is the fixed --json shape of every command (see docs/json.md).
@@ -109,6 +111,7 @@ func isTerminal(f *os.File) bool { return term.IsTerminal(f.Fd()) }
 // emit prints a command's result: the JSON envelope, or the human form.
 func (a *app) emit(data any, human func(w io.Writer)) error {
 	notes := append(a.finishChecks(), a.notes...)
+	a.saveGit()
 	if a.jsonOut {
 		return writeJSON(a.out, Envelope{OK: true, Command: a.command, Data: data, Stale: notes, Hint: a.hint})
 	}

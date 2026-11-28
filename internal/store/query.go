@@ -113,6 +113,7 @@ type Hit struct {
 	Title  string `json:"title"`
 	Kind   string `json:"kind"`
 	Tokens int    `json:"tokens"`
+	Origin string `json:"origin,omitempty"` // folder sources: the real file
 }
 
 // ErrNotFound is returned when nothing matches.
@@ -171,12 +172,16 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 			return Hit{}, err
 		}
 		for p, f := range m.Files {
-			h := Hit{Source: n, Path: p, Title: f.Title, Kind: f.Kind, Tokens: f.Tokens}
+			h := Hit{Source: n, Path: p, Title: f.Title, Kind: f.Kind, Tokens: f.Tokens, Origin: f.Origin}
 			bare := strings.TrimSuffix(p, ".md")
 			dir := strings.TrimSuffix(p, "/INDEX.md")
+			// A folder source keeps a split file's sections under "<file>.md/":
+			// the real path, and the path without ".md", name them too.
+			local := f.Origin != "" && ref != "" &&
+				(strings.ReplaceAll(bare, ".md/", "/") == ref || (f.Index && strings.TrimSuffix(dir, ".md") == ref) || (f.Kind == "doc" && f.Origin == ref))
 			switch {
 			case ref == "" && p == "INDEX.md",
-				p == ref, bare == ref, f.Index && dir == ref:
+				p == ref, bare == ref, f.Index && dir == ref, local:
 				tiers[0] = append(tiers[0], h)
 			case f.Kind == "overview":
 				continue // shares its folder's title; the folder INDEX wins
@@ -210,10 +215,13 @@ type Match struct {
 	Title   string `json:"title"`
 	Kind    string `json:"kind"`
 	Tokens  int    `json:"tokens"`
-	By      string `json:"match"` // "name" or "content"
+	By      string `json:"match"` // "name", "content" (the phrase), or "words" (the words, apart)
 	Line    int    `json:"line,omitempty"`
 	Snippet string `json:"snippet,omitempty"`
+	More    []Line `json:"more,omitempty"`   // further matching lines of the same file
+	Origin  string `json:"origin,omitempty"` // folder sources: the real file; line counts in it
 	score   int
+	count   int // matching lines, to order hits of the same rank
 }
 
 // Search finds files whose name or title matches, then files whose text
@@ -255,19 +263,27 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 			if f.Index {
 				continue
 			}
-			base := Match{Source: n, Path: p, Title: f.Title, Kind: f.Kind, Tokens: f.Tokens}
+			base := Match{Source: n, Path: p, Title: f.Title, Kind: f.Kind, Tokens: f.Tokens, Origin: f.Origin}
 			t := strings.ToLower(f.Title)
 			st := squash(t)
 			switch {
 			case t == q || st == sq:
 				base.By, base.score = "name", 0
 			case strings.HasPrefix(st, sq):
-				base.By, base.score = "name", 1
+				base.By, base.score = "name", 10
 			case strings.Contains(st, sq) || strings.Contains(squash(strings.ToLower(p)), sq):
-				base.By, base.score = "name", 2
+				base.By, base.score = "name", 20
 			}
 			if base.By != "" {
 				out = append(out, base)
+				continue
+			}
+			if _, _, text, ok := s.Local(n, p); ok {
+				// The line is counted in the real file, so it matches grep -n.
+				if c, ok := contentMatch(base, string(text), q, words); ok {
+					c.shift(f.From - 1)
+					out = append(out, c)
+				}
 				continue
 			}
 			data, err := s.ReadFile(n, p)
@@ -279,17 +295,31 @@ func (s *Store) SearchIn(query string, names []string, limit int) ([]Match, erro
 				// Count lines from the top of the file, header included, so
 				// the number matches grep -n and sed -n on the stored file.
 				if head := strings.Index(string(data), body); head >= 0 {
-					c.Line += strings.Count(string(data[:head]), "\n")
+					c.shift(strings.Count(string(data[:head]), "\n"))
 				}
 				out = append(out, c)
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].score < out[j].score })
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].score != out[j].score {
+			return out[i].score < out[j].score
+		}
+		return out[i].count > out[j].count
+	})
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// shift moves a hit's line numbers down by n lines (the lines above the
+// text that was searched).
+func (m *Match) shift(n int) {
+	m.Line += n
+	for i := range m.More {
+		m.More[i].Line += n
+	}
 }
 
 // squash drops spaces, underscores and dashes, so "reply markup" matches
@@ -303,44 +333,104 @@ func squash(s string) string {
 	}, s)
 }
 
-// contentMatch finds the query in a body: the phrase (or its squashed form)
-// on one line ranks 3, all the words anywhere in the file rank 4.
+// Line is one more matching line of a file.
+type Line struct {
+	Line    int    `json:"line"`
+	Snippet string `json:"snippet"`
+}
+
+// moreLines is how many matching lines a hit shows after the first.
+const moreLines = 2
+
+// Ranks of a hit; lower is better. Within a rank, the file with more
+// matching lines comes first.
+const (
+	rankHeading = 25 // the phrase is in a heading of the file
+	rankPhrase  = 30 // the phrase is on one line
+	rankWords   = 40 // all the words are in the file, but not together
+)
+
+// contentMatch finds the query in a body. The phrase (or its squashed form,
+// reply_markup for "reply markup") on one line is a "content" hit. When only
+// the separate words are all somewhere in the file it is a weaker "words"
+// hit, shown on the lines that hold the most of them.
 func contentMatch(base Match, body, q string, words []string) (Match, bool) {
 	lower := strings.ToLower(body)
 	lines := strings.Split(body, "\n")
-	at := func(score int, find func(l string) (int, int)) (Match, bool) {
+	inCode := false
+	collect := func(by string, rank int, find func(l string) (int, int)) (Match, bool) {
+		c := base
+		inCode = false
 		for i, line := range lines {
-			if j, n := find(strings.ToLower(line)); j >= 0 {
-				c := base
-				c.By, c.score, c.Line, c.Snippet = "content", score, i+1, snippet(line, j, n)
-				return c, true
+			if strings.HasPrefix(strings.TrimSpace(line), "```") {
+				inCode = !inCode
+			}
+			j, n := find(strings.ToLower(line))
+			if j < 0 {
+				continue
+			}
+			c.count++
+			if !inCode && strings.HasPrefix(strings.TrimSpace(line), "#") && rank == rankPhrase {
+				rank = rankHeading
+			}
+			switch {
+			case c.count == 1:
+				c.Line, c.Snippet = i+1, snippet(line, j, n)
+			case c.count <= 1+moreLines:
+				c.More = append(c.More, Line{Line: i + 1, Snippet: snippet(line, j, n)})
 			}
 		}
-		return Match{}, false
+		c.By, c.score = by, rank
+		return c, c.count > 0
 	}
 	if strings.Contains(lower, q) {
-		return at(3, func(l string) (int, int) { return strings.Index(l, q), len(q) })
+		return collect("content", rankPhrase, func(l string) (int, int) { return strings.Index(l, q), len(q) })
 	}
-	if len(words) > 1 {
-		for _, w := range words {
-			if !strings.Contains(lower, w) {
-				return Match{}, false
+	if len(words) < 2 {
+		return Match{}, false
+	}
+	for _, w := range words {
+		if !strings.Contains(lower, w) {
+			return Match{}, false
+		}
+	}
+	if m, ok := collect("content", rankPhrase, func(l string) (int, int) {
+		for _, sep := range []string{"_", "-", ""} {
+			if k := strings.Index(l, strings.Join(words, sep)); k >= 0 {
+				return k, len(strings.Join(words, sep))
 			}
 		}
-		if m, ok := at(3, func(l string) (int, int) {
-			// reply_markup for "reply markup"
-			for _, sep := range []string{"_", "-", ""} {
-				if k := strings.Index(l, strings.Join(words, sep)); k >= 0 {
-					return k, len(strings.Join(words, sep))
+		return -1, 0
+	}); ok {
+		return m, true
+	}
+	// Words apart: show the lines that hold the most of them.
+	has := func(l string) (n, at, size int) {
+		at = -1
+		for _, w := range words {
+			if k := strings.Index(l, w); k >= 0 {
+				n++
+				if at < 0 {
+					at, size = k, len(w)
 				}
 			}
-			return -1, 0
-		}); ok {
-			return m, true
 		}
-		return at(4, func(l string) (int, int) { return strings.Index(l, words[0]), len(words[0]) })
+		return
 	}
-	return Match{}, false
+	best := 0
+	for _, line := range lines {
+		if n, _, _ := has(strings.ToLower(line)); n > best {
+			best = n
+		}
+	}
+	m, ok := collect("words", rankWords, func(l string) (int, int) {
+		if n, at, size := has(l); n == best {
+			return at, size
+		}
+		return -1, 0
+	})
+	m.count += best * 1000 // more of the words on one line beats more lines
+	return m, ok
 }
 
 func snippet(line string, at, n int) string {

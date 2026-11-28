@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -30,6 +31,12 @@ const DirName = ".docli"
 // Store is a .docli folder.
 type Store struct {
 	Root string
+	// ReadOnly keeps reads from saving a refreshed folder index (the global
+	// store on a plain read: writes there need --global).
+	ReadOnly bool
+
+	mu   sync.Mutex
+	live map[string]*liveFolder // folder sources as they are on disk now
 }
 
 // Open returns the store at root (it may not exist yet).
@@ -47,6 +54,11 @@ type FileMeta struct {
 	Version int    `json:"version"` // version in which this file last changed
 	Summary string `json:"summary,omitempty"`
 	Index   bool   `json:"index,omitempty"`
+	// Folder sources: the real file (path inside the folder) and the lines
+	// of it that make this entry.
+	Origin string `json:"origin,omitempty"`
+	From   int    `json:"from,omitempty"`
+	To     int    `json:"to,omitempty"`
 }
 
 // Manifest is the current state of one source.
@@ -60,10 +72,23 @@ type Manifest struct {
 	Rendered    bool                 `json:"rendered"`
 	Fingerprint string               `json:"fingerprint"`
 	Files       map[string]*FileMeta `json:"files"`
+	// Folder sources only.
+	Kind     string             `json:"kind,omitempty"`     // "local"
+	Rules    string             `json:"rules,omitempty"`    // hash of the rules the index was built with
+	Origins  map[string]*Origin `json:"origins,omitempty"`  // the real files
+	Warnings []string           `json:"warnings,omitempty"` // files too big to read whole, with nothing to split on
 }
 
-// Counts sums content files and tokens (INDEX files excluded).
+// Counts sums content files and tokens (INDEX files excluded). A folder
+// source counts its real files, not their sections.
 func (m *Manifest) Counts() (files, tokens int) {
+	if m.Kind == KindLocal {
+		for _, o := range m.Origins {
+			files++
+			tokens += o.Tokens
+		}
+		return
+	}
 	for _, f := range m.Files {
 		if !f.Index {
 			files++
@@ -143,8 +168,21 @@ func (s *Store) SaveConfig(src *config.Source) error {
 	return config.Save(filepath.Join(s.Dir(src.Name), "source.yaml"), src)
 }
 
-// Manifest loads a source's manifest (an empty one if never synced).
+// Manifest loads a source's manifest (an empty one if never synced). For a
+// folder source it is the index of the files as they are now.
 func (s *Store) Manifest(name string) (*Manifest, error) {
+	lf, err := s.folder(name)
+	if err != nil {
+		return nil, err
+	}
+	if lf != nil {
+		return lf.m, nil
+	}
+	return s.diskManifest(name)
+}
+
+// diskManifest is the manifest as saved, with no refresh.
+func (s *Store) diskManifest(name string) (*Manifest, error) {
 	m := &Manifest{Name: name, Files: map[string]*FileMeta{}}
 	if err := readJSON(s.meta(name, "manifest.json"), m); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -201,6 +239,7 @@ func (s *Store) Remove(name string) error {
 	if err := os.RemoveAll(s.Dir(name)); err != nil {
 		return err
 	}
+	s.forget(name)
 	return s.WriteRootIndex()
 }
 
@@ -215,6 +254,8 @@ type Header struct {
 	Items   int    `yaml:"items,omitempty"`
 	Hash    string `yaml:"hash"`
 	Tokens  int    `yaml:"tokens"`
+	Origin  string `yaml:"origin,omitempty"` // folder sources: the real file
+	Lines   string `yaml:"lines,omitempty"`  // and its lines, "40-88"
 }
 
 // Render is the full text of a file as written to disk.
@@ -405,7 +446,7 @@ func (s *Store) WriteRootIndex() error {
 		sb.WriteString("No sources yet. Add one with `docli add <url>`.\n")
 	}
 	for _, n := range names {
-		m, err := s.Manifest(n)
+		m, err := s.diskManifest(n)
 		if err != nil {
 			return err
 		}
@@ -422,6 +463,13 @@ func (s *Store) WriteRootIndex() error {
 
 // ReadFile reads a stored file of a source.
 func (s *Store) ReadFile(name, rel string) ([]byte, error) {
+	lf, err := s.folder(name)
+	if err != nil {
+		return nil, err
+	}
+	if lf != nil {
+		return s.readFolderFile(name, lf, rel)
+	}
 	return os.ReadFile(filepath.Join(s.Dir(name), filepath.FromSlash(rel)))
 }
 
@@ -473,3 +521,6 @@ func readJSON(path string, v any) error {
 	}
 	return json.Unmarshal(data, v)
 }
+
+// MetaFile is the path of a file in a source's .meta folder.
+func (s *Store) MetaFile(name, file string) string { return s.meta(name, file) }

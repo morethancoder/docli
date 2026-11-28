@@ -52,6 +52,15 @@ suggests `docli sync --global <source>`.
 - `pending`: the check did not finish within the budget (1.5 s). It goes on in the background,
   and the result shows on the next command.
 - `error`: the check failed (for example, the network was down).
+- `may_stale`: a local doc may be wrong about the code. One of the paths in its `covers` list has
+  a git commit newer than the doc's last edit. The note adds `path` (the doc, inside its folder),
+  `covers` (the path that moved), `code_changed_at` and `doc_changed_at`. It comes with `show` of
+  that doc, a `search` that hits it, and `check`. Check the doc against the code; docli never
+  edits docs.
+
+A folder source is never `pending`: reads use the files as they are now. For one, `check` says
+`fresh` (the saved index matches the folder) or `stale` (files were added, changed or removed since
+it was saved; reads are already current, and `docli sync` saves the index).
 
 A check never changes the stored files. Only `sync`, `add` and `--latest` write. `--latest` writes
 to a global source only when the command works on that one source (named, or the source a `show`
@@ -71,17 +80,18 @@ are `global`. A source that is in both stores resolves to the project copy.
 
 | command | `data` |
 |---|---|
-| `add` | `{source, scope, version, changed, added[], changed_files[], removed[], files_written, files, tokens, dir, parser, rendered, note?, coverage, warnings[], suggestions?[]}` |
+| `add` | `{source, scope, source_kind, version, changed, added[], changed_files[], removed[], files_written, files, tokens, dir, parser, rendered, note?, coverage, warnings[], suggestions?[], folder?}` |
 | `sync` | a list of `add` objects, one per source |
 | `inspect` | `{source (rules), saved, parser, rendered, note?, title, headings{h2: n}, files, folders, tokens, largest?, coverage, warnings[], tree[], suggestions?[]}` |
-| `list` | `[{name, scope, shadowed?, title, url, dir, version, files, tokens, synced_at}]`, project sources first; `shadowed: true` marks a global copy hidden by a project source of the same name |
+| `list` | `[{name, scope, source_kind, shadowed?, title, url, dir, version, files, tokens, synced_at, file_tokens?[]}]`, project sources first; `shadowed: true` marks a global copy hidden by a project source of the same name. `--files` adds `file_tokens: [{path, tokens}]`, one per real file of a folder source |
 | `tree` | `[{name, path, title, kind, tokens, items?, children?[], more?}]`, folders first after `_overview.md` |
-| `show` (`[source] <ref>`) | `{source, scope, path, file, title, kind, tokens, bytes, version?, source_url, content}`. `content` is the whole file, YAML header included |
-| `search` | `[{source, scope, path, title, kind, tokens, match: "name"\|"content", line?, snippet?}]`, project hits first, then global hits, each group best first (`--limit` cuts the combined list); `line` counts from the top of the stored file, header included |
+| `show` (`[source] <ref>`) | `{source, scope, source_kind, path, file, title, kind, tokens, bytes, version?, source_url, content, updated_at, origin?, lines?}`. `content` is the whole file, YAML header included |
+| `search` | `[{source, scope, source_kind, updated_at, path, title, kind, tokens, match: "name"\|"content"\|"words", line?, snippet?, more?[], origin?}]`, project hits first, then global hits, each group best first (`--limit` cuts the combined list); `line` counts from the top of the stored file, header included. `content` means the phrase is on one line; `words` is weaker: every word is in the file, but apart. `more` is up to 2 further matching lines `{line, snippet}`. Order in a group: name hits, phrase in a heading, phrase in text, words; within one of these, the file with more matching lines first |
 | `diff` | `{source, since_version, current_version, versions[], files: [{path, title, status: added\|changed\|removed, diff}]}` |
 | `changelog` | `[{date: "YYYY-MM-DD", title, path, items[]}]`, newest first |
 | `check` | a list of stale notes, one per source checked |
 | `remove` | `{removed}` (the source name) |
+| `agents` | `{path, changed, created}` |
 | `skill` | `{path}` |
 | `version` | `{version, commit, date, go, os, arch}` |
 | `update` | `{current, latest, newer, updated, path?, url?, check_only}` |
@@ -94,6 +104,23 @@ doc-like links on the page.
 `coverage` is `{source_words, output_words, missing, duplicated, examples?[], ok}`. It compares
 the words in the source text with the words written to files, and a split is accepted only when
 `ok` is true.
+
+## Folder sources
+
+`source_kind` is `web` for anything fetched and `local` for a folder source (`docli add <folder>`),
+which is indexed in place: no copies, and every read sees the files as they are now.
+
+- `add` and `sync`: `added`, `changed_files` and `removed` list real files, `files` counts real
+  files, `folder` is the folder indexed, `parser` is `folder`, and `coverage.ok` is always true
+  (sections are line ranges of the file, so nothing can be lost).
+- `show`: `origin` is the real file (a path inside the folder), `lines` its line range (`"19-25"`),
+  `file` its full path. `content` is docli's header followed by those lines exactly as they are on
+  disk. A file over `collapse_tokens` returns its outline instead (`kind: index`, with `origin`);
+  ask for `<file>.md/<section>` to get one section.
+- `search`: a local hit has `origin`, and `line` counts in that real file, so it matches `grep -n`.
+- `updated_at`: a local doc's last git commit, or the file's modified time when it has uncommitted
+  edits or is outside git. For a web source it is the last sync.
+- `diff` and `changelog` on a folder source are `usage` errors: the history is in git.
 
 ## Stored file header
 
@@ -110,5 +137,9 @@ version: 1          # the version this file last changed in (not on INDEX files)
 items: 142          # INDEX files only: entries listed
 hash: 3f0c...       # content hash, used by sync
 tokens: 864         # estimated tokens of the body
+origin: auth.md     # folder sources only: the real file this entry comes from
+lines: 19-25        # folder sources only: its lines in that file
 ---
 ```
+
+For a folder source this header is made on read and is not on disk: the real file is untouched.

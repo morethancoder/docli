@@ -51,6 +51,8 @@ type mdHeading struct {
 }
 
 func (Markdown) Parse(raw *fetch.Raw, src *config.Source) (*outline.Document, error) {
+	// Lines are counted in the file as it is on disk, front matter included.
+	skipped := bytes.Count(frontMatter.Find(raw.Body), []byte("\n"))
 	source := frontMatter.ReplaceAll(raw.Body, nil)
 	source = bytes.ReplaceAll(source, []byte("\r\n"), []byte("\n"))
 	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
@@ -91,6 +93,7 @@ func (Markdown) Parse(raw *fetch.Raw, src *config.Source) (*outline.Document, er
 	for _, h := range hs {
 		b.Content(string(source[prev:h.start]))
 		b.Heading(h.level, h.title, githubAnchor(h.title, seen))
+		b.SetLine(skipped + bytes.Count(source[:h.start], []byte("\n")) + 1)
 		prev = h.end
 	}
 	b.Content(string(source[prev:]))

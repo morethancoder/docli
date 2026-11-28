@@ -26,6 +26,48 @@ later `sync` and stale check reuses them. Change them in one of these ways:
 | `changelog` | | title of the section whose children are dated entries; `docli changelog` reads them. |
 | `check_every` | `24h` | how old the last stale check may be before a read starts a new one (Go duration). |
 
+## Folder sources
+
+`docli add <folder>` writes a `source.yaml` with `dir` instead of `url`. These fields apply:
+
+| field | default | meaning |
+|---|---|---|
+| `dir` | | the folder, relative to the project root (the folder that holds `.docli`), or absolute. Outside the project and in the global store it is absolute. |
+| `include` | | glob patterns; when set, only matching files are indexed. |
+| `ignore` | | glob patterns of files and folders to skip. |
+| `covers` | | a map from a doc glob to the code paths those docs describe, for docs with no `covers:` header. |
+| `collapse_tokens` | `1500` | a file up to this size is one entry, read whole. |
+| `max_tokens`, `file_level`, `kinds` | as above | how a bigger file is split into sections by its headings. |
+
+Patterns match paths inside the folder, with `/` separators: `*` and `?` stay inside one name, `**`
+spans folders, and a pattern with no slash matches a file or folder name at any depth (`drafts`,
+`*.mdx`). Dot-folders, `node_modules` and symlinks are always skipped.
+
+```yaml
+name: project-docs
+dir: docs
+ignore: [drafts, '**/*.mdx']
+collapse_tokens: 1500
+max_tokens: 6000
+covers:
+  billing.md: [backend/billing/**]
+  'api/**': [backend/api]
+```
+
+A doc's own header wins over the map:
+
+```yaml
+---
+covers: [backend/billing/**, backend/api/invoices.go]
+---
+```
+
+`covers` paths are relative to the git root. A plain path names a file or a whole folder; one with
+`*`, `?` or `[` is a git glob (`**` spans folders). A doc is reported `may_stale` when a covered
+path has a commit newer than the doc's last edit. Outside git there is no check.
+
+A change to these rules takes effect on the next read; no sync is needed.
+
 ## Example: Telegram Bot API (the built-in preset)
 
 ```yaml

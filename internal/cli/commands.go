@@ -30,12 +30,17 @@ func newRoot(a *app) *cobra.Command {
 headers, one per item, in folders with an INDEX.md map at every level. It
 syncs only what changed, keeps versions, and checks for updates.
 
+It also indexes a local folder of markdown in place (docli add <folder>):
+nothing is copied, reads see the files as they are now, and a big file is
+served one section at a time.
+
 Reads look in ./.docli first, then in the global store (~/.docli, or
 $DOCLI_HOME) for sources this project doesn't have. Writes go to ./.docli
 unless --global is given.
 
 Agents: pass --json for a fixed output format (see docs/json.md), read
-.docli/<source>/INDEX.md first, then open one file.`,
+.docli/<source>/INDEX.md first, then open one file. ` + "`docli agents`" + ` writes this
+workflow into AGENTS.md.`,
 		Version:       buildInfo().Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -51,7 +56,7 @@ Agents: pass --json for a fixed output format (see docs/json.md), read
 	pf.BoolVar(&a.noCheck, "no-check", false, "skip the update check")
 	root.AddCommand(
 		cmdAdd(a), cmdInspect(a), cmdSync(a), cmdList(a), cmdTree(a), cmdShow(a),
-		cmdSearch(a), cmdDiff(a), cmdChangelog(a), cmdBrowse(a), cmdCheck(a), cmdRemove(a), cmdSkill(a),
+		cmdSearch(a), cmdDiff(a), cmdChangelog(a), cmdBrowse(a), cmdCheck(a), cmdRemove(a), cmdAgents(a), cmdSkill(a),
 		cmdVersion(a), cmdUpdate(a),
 	)
 	return root
@@ -142,7 +147,7 @@ func tok(n int) string {
 type ruleFlags struct {
 	name, selector, render, format string
 	preset, base                   string
-	drop                           []string
+	drop, include, ignore          []string
 	fileLevel, maxTokens, collapse int
 }
 
@@ -158,6 +163,8 @@ func (r *ruleFlags) bind(cmd *cobra.Command) {
 	f.IntVar(&r.fileLevel, "file-level", 0, "heading level that becomes one file (0 = by size)")
 	f.IntVar(&r.maxTokens, "max-tokens", 0, "split a section further when it is over this many tokens")
 	f.IntVar(&r.collapse, "collapse-tokens", 0, "keep a section with sub-headings as one file under this size")
+	f.StringSliceVar(&r.include, "include", nil, "folder source: only files matching this glob, e.g. 'guides/**' (repeatable)")
+	f.StringSliceVar(&r.ignore, "ignore", nil, "folder source: skip files matching this glob, e.g. 'drafts' or '**/*.mdx' (repeatable)")
 }
 
 // resolve builds a source's rules: the saved source.yaml when there is one,
@@ -171,6 +178,12 @@ func (a *app) resolve(cmd *cobra.Command, arg string, r *ruleFlags) (*config.Sou
 			return nil, false, err
 		}
 		src, saved = s, true
+	} else if abs, ok := dirArg(arg); ok {
+		s, was, err := a.resolveFolder(abs, r)
+		if err != nil {
+			return nil, false, err
+		}
+		src, saved = s, was
 	} else {
 		url := arg
 		if !strings.Contains(url, "://") {
@@ -238,6 +251,12 @@ func (a *app) resolve(cmd *cobra.Command, arg string, r *ruleFlags) (*config.Sou
 	if f.Changed("collapse-tokens") {
 		src.CollapseTokens = r.collapse
 	}
+	if f.Changed("include") {
+		src.Include = r.include
+	}
+	if f.Changed("ignore") {
+		src.Ignore = r.ignore
+	}
 	src.Defaults()
 	if err := src.Validate(); err != nil {
 		return nil, false, errf("usage", "%v", err)
@@ -256,17 +275,24 @@ type AddData struct {
 	Coverage    plan.Coverage       `json:"coverage"`
 	Warnings    []string            `json:"warnings"`
 	Suggestions []engine.Suggestion `json:"suggestions,omitempty"` // where the docs may be, when the page looks like a landing page
+	SourceKind  string              `json:"source_kind"`           // web, or local for a folder source
+	Folder      string              `json:"folder,omitempty"`      // folder sources: the folder indexed in place
 }
 
 func cmdAdd(a *app) *cobra.Command {
 	var r ruleFlags
 	var force bool
 	cmd := &cobra.Command{
-		Use:   "add <url|file>",
-		Short: "Download a docs source and split it into indexed files",
+		Use:   "add <url|file|folder>",
+		Short: "Download a docs source, or index a local folder of markdown in place",
 		Long: `Download a docs page (HTML, a JavaScript-built page, markdown or llms.txt),
 split it by headings into folders and files, and write it under .docli/<name>/.
 Rules are saved to .docli/<name>/source.yaml and reused by sync.
+
+A folder (docli add docs --name project-docs) becomes one source from every
+markdown file under it. Nothing is copied: docli keeps an index, reads the
+real files as they are now, and serves a big file one section at a time.
+Narrow it with --include and --ignore.
 
 docli reads one page per source. Give it the page that holds the docs, not the
 site's home page: a whole-docs file (/llms-full.txt, /docs.md) is best. If the
@@ -276,6 +302,16 @@ page looks like a landing page, add lists likely docs URLs (data.suggestions).`,
 			src, _, err := a.resolve(cmd, args[0], &r)
 			if err != nil {
 				return err
+			}
+			if src.Folder() {
+				d, err := a.addFolder(src)
+				if err != nil {
+					return err
+				}
+				return a.emit(d, func(w io.Writer) {
+					printFolderAdd(a, w, d)
+					fmt.Fprintf(w, "\nNext: `docli search <words>`, or read %s\n", a.rel(filepath.Join(d.Dir, "INDEX.md")))
+				})
 			}
 			res, l, err := engine.Sync(context.Background(), a.store, src, force)
 			if err != nil {
@@ -312,7 +348,7 @@ func addData(a *app, res *store.Result, l *engine.Loaded) AddData {
 		w = []string{}
 	}
 	return AddData{Result: res, Scope: a.scope, Dir: a.store.Dir(res.Source), Parser: l.Result.Parser, Rendered: l.Result.Rendered,
-		Note: l.Result.Note, Coverage: l.Plan.Coverage, Warnings: w}
+		Note: l.Result.Note, Coverage: l.Plan.Coverage, Warnings: w, SourceKind: store.KindWeb}
 }
 
 // suggestHint is the envelope hint for a page that split into few files.
@@ -416,6 +452,19 @@ and sync reuse them.`,
 			src, saved, err := a.resolve(cmd, args[0], &r)
 			if err != nil {
 				return err
+			}
+			if src.Folder() {
+				if save {
+					if err := a.store.SaveConfig(src); err != nil {
+						return err
+					}
+					saved = true
+				}
+				d, err := a.inspectFolder(src, saved, depth)
+				if err != nil {
+					return err
+				}
+				return a.emit(d, func(w io.Writer) { printFolderInspect(a, w, d) })
 			}
 			l, err := engine.Prepare(context.Background(), src)
 			if err != nil {
@@ -567,6 +616,15 @@ func cmdSync(a *app) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				if src.Folder() {
+					d, err := a.addFolder(src)
+					if err != nil {
+						return fmt.Errorf("%s: %w", n, err)
+					}
+					out = append(out, d)
+					lossy = append(lossy, false)
+					continue
+				}
 				res, l, err := engine.Sync(context.Background(), a.store, src, force)
 				if err != nil {
 					return fmt.Errorf("%s: %w", n, err)
@@ -597,7 +655,7 @@ func cmdSync(a *app) *cobra.Command {
 					for _, p := range limitList(d.Removed, 10) {
 						fmt.Fprintf(w, "  %s %s\n", styled(a, delS, "-"), p)
 					}
-					if d.Version > 1 {
+					if d.Version > 1 && d.SourceKind != store.KindLocal {
 						fmt.Fprintf(w, "  see the changes: docli diff %s --since %d\n", d.Source, d.Version-1)
 					}
 				}
@@ -629,10 +687,21 @@ type SourceInfo struct {
 	Files    int       `json:"files"`
 	Tokens   int       `json:"tokens"`
 	SyncedAt time.Time `json:"synced_at"`
+	// SourceKind is web, or local for a folder source indexed in place.
+	SourceKind string `json:"source_kind"`
+	// FileTokens lists each real file of a folder source (with --files).
+	FileTokens []FileTokens `json:"file_tokens,omitempty"`
+}
+
+// FileTokens is the size of one real file of a folder source.
+type FileTokens struct {
+	Path   string `json:"path"`
+	Tokens int    `json:"tokens"`
 }
 
 func cmdList(a *app) *cobra.Command {
-	return &cobra.Command{
+	var files bool
+	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the docs sources in this folder",
 		Args:  cobra.NoArgs,
@@ -650,9 +719,16 @@ func cmdList(a *app) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				files, toks := m.Counts()
-				out = append(out, SourceInfo{Name: r.Name, Scope: r.Scope, Shadowed: hidden, Title: m.Title, URL: m.URL,
-					Dir: r.St.Dir(r.Name), Version: m.Version, Files: files, Tokens: toks, SyncedAt: m.SyncedAt})
+				n, toks := m.Counts()
+				si := SourceInfo{Name: r.Name, Scope: r.Scope, Shadowed: hidden, Title: m.Title, URL: m.URL,
+					Dir: r.St.Dir(r.Name), Version: m.Version, Files: n, Tokens: toks, SyncedAt: m.SyncedAt, SourceKind: m.SourceKind()}
+				if files {
+					for p, o := range m.Origins {
+						si.FileTokens = append(si.FileTokens, FileTokens{Path: p, Tokens: o.Tokens})
+					}
+					sort.Slice(si.FileTokens, func(i, j int) bool { return si.FileTokens[i].Path < si.FileTokens[j].Path })
+				}
+				out = append(out, si)
 				return nil
 			}
 			for _, r := range refs {
@@ -683,12 +759,24 @@ func cmdList(a *app) *cobra.Command {
 					case s.Scope == scopeGlobal:
 						name += " " + styled(a, dimS, "(global)")
 					}
-					fmt.Fprintf(w, "%s  %s\n  %s\n", name, s.Title, styled(a, dimS,
-						fmt.Sprintf("v%d · %d files · %s · synced %s · %s", s.Version, s.Files, tok(s.Tokens), ago(s.SyncedAt), s.URL)))
+					when := "synced " + ago(s.SyncedAt)
+					if s.SourceKind == store.KindLocal {
+						when = "local, read in place · indexed " + ago(s.SyncedAt)
+					}
+					line := fmt.Sprintf("v%d · %d files · %s · %s", s.Version, s.Files, tok(s.Tokens), when)
+					if s.SourceKind != store.KindLocal {
+						line += " · " + s.URL // a folder source's title already names its folder
+					}
+					fmt.Fprintf(w, "%s  %s\n  %s\n", name, s.Title, styled(a, dimS, line))
+					for _, f := range s.FileTokens {
+						fmt.Fprintf(w, "    %s  %s\n", f.Path, styled(a, dimS, tok(f.Tokens)))
+					}
 				}
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&files, "files", false, "also list each real file of a folder source with its tokens")
+	return cmd
 }
 
 // ---- tree ----
@@ -872,6 +960,12 @@ type ShowData struct {
 	Version   int    `json:"version,omitempty"`
 	SourceURL string `json:"source_url"`
 	Content   string `json:"content"`
+	// SourceKind is web or local. A local entry also names the real file it
+	// comes from (file is its full path), its lines, and when it last changed.
+	SourceKind string    `json:"source_kind"`
+	Origin     string    `json:"origin,omitempty"`
+	Lines      string    `json:"lines,omitempty"`
+	UpdatedAt  time.Time `json:"updated_at,omitzero"`
 }
 
 func cmdShow(a *app) *cobra.Command {
@@ -883,7 +977,12 @@ func cmdShow(a *app) *cobra.Command {
 		Long: `Print one stored file. The reference can be a section title (sendMessage),
 a path (available-methods/sendMessage), or a folder (available-methods), which
 prints that folder's INDEX.md. With two arguments the first names the
-source: ` + "`docli show datastar data-on`" + `.`,
+source: ` + "`docli show datastar data-on`" + `.
+
+In a folder source a small file prints whole. A big file prints its outline
+(sections with sizes); name a section to print just its lines:
+` + "`docli show project-docs billing.md/refunds`" + `. The header gives the real file
+and line range.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 2 {
@@ -928,7 +1027,23 @@ source: ` + "`docli show datastar data-on`" + `.`,
 			}
 			h, body, _ := store.SplitFile(data)
 			d := ShowData{Source: hit.Source, Scope: r.Scope, Path: hit.Path, File: filepath.Join(r.St.Dir(hit.Source), filepath.FromSlash(hit.Path)),
-				Title: h.Title, Kind: h.Kind, Tokens: h.Tokens, Bytes: len(data), Version: h.Version, SourceURL: h.Source, Content: string(data)}
+				Title: h.Title, Kind: h.Kind, Tokens: h.Tokens, Bytes: len(data), Version: h.Version, SourceURL: h.Source, Content: string(data),
+				SourceKind: store.KindWeb}
+			md := "# " + h.Title + "\n\n" + body
+			if l := a.local(r); l != nil {
+				d.SourceKind = store.KindLocal
+				d.UpdatedAt = l.m.SyncedAt
+				if file, _, text, ok := r.St.Local(hit.Source, hit.Path); ok {
+					d.File, d.Lines, md = file, h.Lines, string(text)
+				}
+				if hit.Origin != "" { // an entry of one real file, or that file's outline
+					d.Origin = hit.Origin
+					d.UpdatedAt = l.editedAt(r, hit.Origin)
+					a.docNotes(r, l, []string{hit.Origin})
+				}
+			} else if m, err := r.St.Manifest(hit.Source); err == nil {
+				d.UpdatedAt = m.SyncedAt
+			}
 			return a.emit(d, func(w io.Writer) {
 				if !a.tty || raw {
 					w.Write(data)
@@ -938,9 +1053,13 @@ source: ` + "`docli show datastar data-on`" + `.`,
 				if r.Scope == scopeGlobal {
 					where += " (global)"
 				}
+				from := h.Source
+				if d.Lines != "" {
+					from = fmt.Sprintf("%s lines %s · edited %s", d.Origin, d.Lines, ago(d.UpdatedAt))
+				}
 				fmt.Fprintf(w, "%s  %s\n", styled(a, dimS, where),
-					styled(a, dimS, fmt.Sprintf("%s · %s · %s", h.Kind, tok(h.Tokens), h.Source)))
-				fmt.Fprint(w, renderMarkdown("# "+h.Title+"\n\n"+body, termWidth()))
+					styled(a, dimS, fmt.Sprintf("%s · %s · %s", h.Kind, tok(h.Tokens), from)))
+				fmt.Fprint(w, renderMarkdown(md, termWidth()))
 			})
 		},
 	}
@@ -1001,9 +1120,24 @@ func cmdSearch(a *app) *cobra.Command {
 					if m.Scope == scopeGlobal {
 						where += " · global"
 					}
+					if m.SourceKind == store.KindLocal {
+						where += " · local · edited " + ago(m.UpdatedAt)
+					} else {
+						where += " · web · synced " + ago(m.UpdatedAt)
+					}
 					fmt.Fprintf(w, "%s  %s  %s\n", styled(a, boldS, m.Title), styled(a, kindS, m.Kind), styled(a, dimS, where))
 					if m.Snippet != "" {
-						fmt.Fprintf(w, "    %s\n", styled(a, dimS, fmt.Sprintf("line %d: ", m.Line))+m.Snippet)
+						at := fmt.Sprintf("line %d: ", m.Line)
+						if m.Origin != "" {
+							at = fmt.Sprintf("%s:%d: ", m.Origin, m.Line)
+						}
+						if m.By == "words" {
+							at = "words apart · " + at
+						}
+						fmt.Fprintf(w, "    %s\n", styled(a, dimS, at)+m.Snippet)
+						for _, l := range m.More {
+							fmt.Fprintf(w, "    %s\n", styled(a, dimS, fmt.Sprintf("line %d: ", l.Line))+l.Snippet)
+						}
 					}
 				}
 			})
@@ -1018,6 +1152,11 @@ func cmdSearch(a *app) *cobra.Command {
 type SearchHit struct {
 	store.Match
 	Scope string `json:"scope"`
+	// SourceKind is web or local. UpdatedAt is how fresh the hit is: a local
+	// doc's last edit (its last commit, or the file time when uncommitted),
+	// a web source's last sync.
+	SourceKind string    `json:"source_kind"`
+	UpdatedAt  time.Time `json:"updated_at,omitzero"`
 }
 
 // search runs a query over refs, store by store: project hits first (ranked),
@@ -1040,12 +1179,30 @@ func (a *app) search(q string, refs []srcRef, limit int) ([]SearchHit, error) {
 		if st == a.fallback {
 			scope = scopeGlobal
 		}
-		for _, m := range ms {
-			out = append(out, SearchHit{Match: m, Scope: scope})
+		// Say how fresh each hit is, and flag local docs whose code moved on.
+		infos := map[string]*localInfo{}
+		synced := map[string]time.Time{}
+		for _, r := range scoped(refs, st) {
+			infos[r.Name] = a.local(r)
+			if m, err := st.Manifest(r.Name); err == nil {
+				synced[r.Name] = m.SyncedAt
+			}
 		}
-	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+		for _, m := range ms {
+			if limit > 0 && len(out) >= limit {
+				break
+			}
+			h := SearchHit{Match: m, Scope: scope, SourceKind: store.KindWeb, UpdatedAt: synced[m.Source]}
+			if l := infos[m.Source]; l != nil {
+				r := srcRef{Name: m.Source, Scope: scope, St: st}
+				h.SourceKind = store.KindLocal
+				if m.Origin != "" {
+					h.UpdatedAt = l.editedAt(r, m.Origin)
+					a.docNotes(r, l, []string{m.Origin})
+				}
+			}
+			out = append(out, h)
+		}
 	}
 	return out, nil
 }
@@ -1056,7 +1213,11 @@ func (a *app) missHint(q string, refs []srcRef) string {
 	var pages []string
 	for _, r := range refs {
 		if src, err := r.St.Config(r.Name); err == nil {
-			pages = append(pages, r.Name+" ("+src.URL+")")
+			where := src.URL
+			if src.Folder() {
+				where = "local folder " + src.Dir
+			}
+			pages = append(pages, r.Name+" ("+where+")")
 		}
 	}
 	return fmt.Sprintf("nothing here mentions %q. Only these pages are downloaded: %s. The term may be on another page of the site; add it with `docli add <url>`",
@@ -1087,6 +1248,9 @@ func cmdDiff(a *app) *cobra.Command {
 			r, err := a.one(name)
 			if err != nil {
 				return err
+			}
+			if folderOf(r) != nil {
+				return errf("usage", "%s is a local folder indexed in place: docli keeps no copies of it, so its history is in git (`git log -p -- <file>`)", r.Name)
 			}
 			if err := a.read([]srcRef{r}); err != nil {
 				return err
@@ -1170,6 +1334,9 @@ func cmdChangelog(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if folderOf(r) != nil {
+				return errf("usage", "%s is a local folder indexed in place: it has no changelog section, and its history is in git (`git log -- <file>`)", r.Name)
+			}
 			if err := a.read([]srcRef{r}); err != nil {
 				return err
 			}
@@ -1222,7 +1389,7 @@ func cmdCheck(a *app) *cobra.Command {
 	var background bool
 	cmd := &cobra.Command{
 		Use:   "check [name...]",
-		Short: "Check now whether sources changed upstream (does not sync)",
+		Short: "Check now whether sources changed upstream, and which local docs may be stale (does not sync)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var refs []srcRef
 			if len(args) == 0 {
@@ -1241,6 +1408,18 @@ func cmdCheck(a *app) *cobra.Command {
 			}
 			notes := []StaleNote{}
 			for _, r := range refs {
+				r.St.ReadOnly = true // a check reports; it never saves an index
+				if folderOf(r) != nil {
+					if background {
+						continue
+					}
+					fn, err := a.folderCheck(r)
+					if err != nil {
+						return err
+					}
+					notes = append(notes, fn...)
+					continue
+				}
 				st, err := engine.Check(context.Background(), r.St, r.Name)
 				if st == nil {
 					if background {
@@ -1279,7 +1458,7 @@ func cmdCheck(a *app) *cobra.Command {
 func cmdRemove(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "remove <name>",
-		Short: "Delete a source's docs and record",
+		Short: "Delete a source's docs and record (a folder source: only its index, never the docs)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.store.Has(args[0]) {

@@ -22,9 +22,15 @@ var Budget = 1500 * time.Millisecond
 type StaleNote struct {
 	Source    string    `json:"source"`
 	Scope     string    `json:"scope"`  // project or global: the store of the copy checked
-	Status    string    `json:"status"` // stale, fresh, pending, error
+	Status    string    `json:"status"` // stale, fresh, pending, error, may_stale
 	CheckedAt time.Time `json:"checked_at,omitzero"`
 	Message   string    `json:"message"`
+	// may_stale only: the doc, the covered code path that moved, and when
+	// each last changed.
+	Path   string    `json:"path,omitempty"`
+	Covers string    `json:"covers,omitempty"`
+	CodeAt time.Time `json:"code_changed_at,omitzero"`
+	DocAt  time.Time `json:"doc_changed_at,omitzero"`
 }
 
 type checkRun struct {
@@ -61,8 +67,8 @@ func (a *app) beginChecks(refs []srcRef) {
 			continue
 		}
 		src, err := ref.St.Config(ref.Name)
-		if err != nil {
-			continue
+		if err != nil || src.Folder() {
+			continue // a folder source is read as it is now: nothing to fetch
 		}
 		if time.Since(st.CheckedAt) < src.CheckInterval() {
 			if note, ok := noteFor(ref, st); ok {
@@ -229,7 +235,7 @@ func (a *app) printNotes(notes []StaleNote) {
 			name += " (global)"
 		}
 		switch n.Status {
-		case "stale", "error":
+		case "stale", "error", "may_stale":
 			fmt.Fprintln(a.errOut, styleWarn(a, "⚠ "+name+": ")+n.Message)
 		case "pending":
 			fmt.Fprintln(a.errOut, styleDim(a, "· "+name+": "+n.Message))
@@ -243,6 +249,14 @@ func (a *app) printNotes(notes []StaleNote) {
 func (a *app) latestFor(refs []srcRef) error {
 	for _, r := range refs {
 		n := r.Name
+		if src := folderOf(r); src != nil {
+			// Save the index as it is now (a global one too: --latest on that
+			// one source is consent for the write).
+			if _, _, err := r.St.Reindex(src); err != nil {
+				return fmt.Errorf("--latest: indexing %s: %w", n, err)
+			}
+			continue
+		}
 		st, err := engine.Check(context.Background(), r.St, n)
 		if err != nil {
 			return fmt.Errorf("--latest: checking %s: %w", n, err)

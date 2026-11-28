@@ -97,6 +97,9 @@ var (
 	sentenceEnd = regexp.MustCompile(`[.!?](\s|$)`)
 )
 
+// Summarize is the one-line summary used in INDEX files.
+func Summarize(body string) string { return summarize(body) }
+
 // summarize returns the first sentence of the first prose line, at most about
 // 110 characters.
 func summarize(body string) string {
