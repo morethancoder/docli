@@ -4,9 +4,11 @@
 package parse
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/morethancoder/docli/internal/config"
@@ -76,6 +78,9 @@ func Load(ctx context.Context, src *config.Source) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := softNotFound(raw, src); err != nil {
+		return nil, err
+	}
 	res, err := parseRaw(raw, src)
 	if src.Render != "auto" || (err == nil && !looksEmpty(res.Doc)) {
 		return res, err
@@ -99,6 +104,38 @@ func Load(ctx context.Context, src *config.Source) (*Result, error) {
 	}
 	bres.Note = "static page had no real content; loaded with headless browser"
 	return bres, nil
+}
+
+// ErrSoftNotFound means a URL named a text file (llms.txt, docs.md) but the
+// server answered 200 with a web page: most sites do that for a missing file.
+var ErrSoftNotFound = errors.New("not a text file")
+
+// softNotFound refuses an HTML page served for a .md/.txt URL, unless the
+// source's format was set by hand (--format html).
+func softNotFound(raw *fetch.Raw, src *config.Source) error {
+	if src.Format != "auto" || !textURL(raw.URL) {
+		return nil
+	}
+	ct := strings.ToLower(raw.ContentType)
+	head := bytes.ToLower(bytes.TrimSpace(firstBytes(raw.Body, 512)))
+	if strings.Contains(ct, "html") || bytes.HasPrefix(head, []byte("<!doctype html")) || bytes.HasPrefix(head, []byte("<html")) {
+		return fmt.Errorf("%w: %s answered with a web page (content-type %q), the page a site shows for a missing file; pass --format html to read it anyway", ErrSoftNotFound, raw.URL, raw.ContentType)
+	}
+	return nil
+}
+
+// textURL reports whether a URL's path names a markdown or text file.
+func textURL(raw string) bool {
+	p := strings.ToLower(raw)
+	if u, err := url.Parse(raw); err == nil {
+		p = strings.ToLower(u.Path)
+	}
+	for _, ext := range []string{".md", ".markdown", ".mdx", ".txt"} {
+		if strings.HasSuffix(p, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 func parseRaw(raw *fetch.Raw, src *config.Source) (*Result, error) {

@@ -2,6 +2,7 @@ package parse
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -146,5 +147,35 @@ func TestMarkdownHeadingTextAndQuotes(t *testing.T) {
 	}
 	if !strings.Contains(res.Doc.Root.Body, "Fetch the complete index") {
 		t.Errorf("quoted text lost: %q", res.Doc.Root.Body)
+	}
+}
+
+// A site that answers 200 with its "page not found" web page for a missing
+// llms-full.txt must not be read as markdown (issue #9).
+func TestSoftNotFoundTextURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/llms-full.txt":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write([]byte(`<!DOCTYPE html><html id="__next_error__"><body>NEXT_HTTP_ERROR_FALLBACK;404</body></html>`))
+		case "/llms.txt":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write([]byte("# Real\n\n## Part\n\nReal docs text.\n"))
+		}
+	}))
+	defer srv.Close()
+	src := &config.Source{Name: "x", Render: "static", URL: srv.URL + "/llms-full.txt"}
+	src.Defaults()
+	if _, err := Load(context.Background(), src); !errors.Is(err, ErrSoftNotFound) {
+		t.Fatalf("want ErrSoftNotFound, got %v", err)
+	}
+	src.Format = "html" // chosen by hand: read it anyway
+	if _, err := Load(context.Background(), src); err != nil {
+		t.Fatalf("--format html should read the page: %v", err)
+	}
+	ok := &config.Source{Name: "y", Render: "static", URL: srv.URL + "/llms.txt"}
+	ok.Defaults()
+	if res, err := Load(context.Background(), ok); err != nil || res.Parser != "markdown" {
+		t.Fatalf("a real llms.txt: %v %+v", err, res)
 	}
 }

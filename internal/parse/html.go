@@ -360,7 +360,10 @@ func blockText(nodes []*html.Node) string {
 			sb.WriteString(n.Data)
 			return
 		case html.ElementNode:
-			if !inlineTags[n.Data] {
+			// Every link, href or not, is written as "[text](url)" in
+			// markdown, so its edges split words there: "<a>0.61.0</a><time>
+			// February" must not count as one word "0february" here.
+			if !inlineTags[n.Data] || n.Data == "a" {
 				sb.WriteByte(' ')
 				defer sb.WriteByte(' ')
 			}

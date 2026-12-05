@@ -185,3 +185,25 @@ func TestCoverageKeepsWbrWordsWhole(t *testing.T) {
 		t.Fatalf("<wbr> split a word: %+v", p.Coverage)
 	}
 }
+
+// A link right before other inline text ("<a>0.61.0</a><time>February")
+// is split by "](url)" in markdown, so the source must split there too
+// (issue #10). The converter writes a link without href as "[text]()" too.
+func TestCoverageSplitsAtLinkEdges(t *testing.T) {
+	const page = `<html><body><main><h1>Changelog</h1><p>` + "%s" + `</p>
+<div style="display:flex"><a href="/docs/changelog/0.61.0"><span>0.61.0</span></a><time dateTime="2026-02-25">February 25, 2026</time></div>
+<p>Read the<a href="/x">guide</a>now, or see Plain<a name="anchor">Anchor</a>Text.</p></main></body></html>`
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cl.html"), []byte(strings.Replace(page, "%s", strings.Repeat("Filler text so the page is not empty. ", 12), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := &config.Source{Name: "x", Render: "static", URL: "file://" + filepath.Join(dir, "cl.html")}
+	src.Defaults()
+	res, err := parse.Load(context.Background(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := Build(res.Doc, src); !p.Coverage.OK {
+		t.Fatalf("link edge split a word on one side only: %+v", p.Coverage)
+	}
+}
