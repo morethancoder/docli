@@ -31,7 +31,7 @@ Every command run with `--json` prints one JSON object on stdout, and nothing el
 |---|---|
 | `usage` | bad flags or arguments, unknown command, more than one source where one is needed |
 | `empty` | no sources in the docs folders yet (the message names the project folder and the global store) |
-| `not_found` | no source, section or file matches the reference |
+| `not_found` | no source, section or file matches the reference. For a section, `details` lists the closest ones (`source`, `path`, `title`) when there are any |
 | `ambiguous` | several sections match. `details` lists them (`source`, `path`, `title`) |
 | `coverage` | the split would lose or duplicate text, so nothing was written. For `add`, `details` is the coverage object; for `inspect`, it is the whole preview (`inspect` data below) |
 | `error` | anything else (network, parse, disk) |

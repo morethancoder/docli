@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/aymanbagabas/go-udiff"
 )
@@ -122,6 +123,27 @@ type Hit struct {
 // ErrNotFound is returned when nothing matches.
 var ErrNotFound = errors.New("not found")
 
+// NotFoundError is ErrNotFound with the sections whose titles come closest
+// to the reference, so one retry is enough.
+type NotFoundError struct {
+	Ref         string
+	Suggestions []Hit
+}
+
+func (e *NotFoundError) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%v: %q", ErrNotFound, e.Ref)
+	if len(e.Suggestions) > 0 {
+		b.WriteString(", did you mean:")
+		for _, h := range e.Suggestions {
+			fmt.Fprintf(&b, "\n  %s/%s  (%s)", h.Source, strings.TrimSuffix(h.Path, ".md"), h.Title)
+		}
+	}
+	return b.String()
+}
+
+func (e *NotFoundError) Unwrap() error { return ErrNotFound }
+
 // AmbiguousError lists the candidates when a lookup matches more than one
 // file equally well.
 type AmbiguousError struct{ Hits []Hit }
@@ -168,8 +190,9 @@ func (s *Store) FindIn(ref string, names []string) (Hit, error) {
 
 func (s *Store) find(ref string, names []string) (Hit, error) {
 	// Tiers: exact path, folder path + section title, exact title,
-	// case-insensitive title, path suffix.
-	tiers := make([][]Hit, 5)
+	// case-insensitive title, path suffix, title that starts with the words.
+	tiers := make([][]Hit, 6)
+	var near []scored // titles close to the ref, for the not-found hint
 	// "deploy.md/The model": a section named by its title under its folder
 	// or file, the way an INDEX lists it (the slug is never printed).
 	head, tail := "", ""
@@ -206,6 +229,22 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 				tiers[3] = append(tiers[3], h)
 			case ref != "" && (strings.HasSuffix(bare, "/"+ref) || strings.EqualFold(path.Base(bare), ref)):
 				tiers[4] = append(tiers[4], h)
+			case f.Index:
+				continue
+			case tail != "" && underRef(path.Dir(p), head):
+				// "deploy.md/Traps" for "Traps (each one was a real incident)".
+				if titlePrefix(f.Title, tail) {
+					tiers[5] = append(tiers[5], h)
+				} else {
+					n, d := closeness(f.Title, tail)
+					near = append(near, scored{h, n, d})
+				}
+			case ref != "" && tail == "":
+				if titlePrefix(f.Title, ref) {
+					tiers[5] = append(tiers[5], h)
+				} else if n, d := closeness(f.Title, ref); n > 0 {
+					near = append(near, scored{h, n, d})
+				}
 			}
 		}
 	}
@@ -218,7 +257,90 @@ func (s *Store) find(ref string, names []string) (Hit, error) {
 			return Hit{}, &AmbiguousError{Hits: t}
 		}
 	}
-	return Hit{}, fmt.Errorf("%w: %q", ErrNotFound, ref)
+	sort.SliceStable(near, func(i, j int) bool {
+		if near[i].n != near[j].n {
+			return near[i].n > near[j].n
+		}
+		if near[i].d != near[j].d {
+			return near[i].d < near[j].d
+		}
+		return near[i].h.Source+near[i].h.Path < near[j].h.Source+near[j].h.Path
+	})
+	e := &NotFoundError{Ref: ref}
+	for i := 0; i < len(near) && i < 5; i++ {
+		e.Suggestions = append(e.Suggestions, near[i].h)
+	}
+	return Hit{}, e
+}
+
+type scored struct {
+	h Hit
+	n int // words of the ref the title has, typos allowed
+	d int // letters to change to turn the ref's words into the title's
+}
+
+// titlePrefix reports whether title starts with the words of ref, ending at
+// a word edge: "Traps" names "Traps (each one was a real incident)" but not
+// "Trapsetting".
+func titlePrefix(title, ref string) bool {
+	ref = strings.TrimSpace(ref)
+	if ref == "" || len(title) <= len(ref) || !strings.EqualFold(title[:len(ref)], ref) {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(title[len(ref):])
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+}
+
+// closeness counts the words of ref that a word of title starts with, or
+// matches with a typo or two, and sums the letters each ref word is from its
+// closest title word ("rolback" is 1 from "rollback"). Under a named file
+// every section is a candidate; elsewhere only a title that shares a word is.
+func closeness(title, ref string) (n, dist int) {
+	split := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	}
+	tw := split(title)
+	for _, w := range split(ref) {
+		best, hit := len([]rune(w)), false
+		for _, t := range tw {
+			if strings.HasPrefix(t, w) || strings.HasPrefix(w, t) {
+				best, hit = 0, true
+				break
+			}
+			d := editDistance(w, t)
+			best = min(best, d)
+			if d <= max(1, len([]rune(w))/4) {
+				hit = true
+			}
+		}
+		if hit {
+			n++
+		}
+		dist += best
+	}
+	return n, dist
+}
+
+// editDistance is the Levenshtein distance between a and b, in runes.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	cur := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(rb)]
 }
 
 // underRef reports whether dir, the folder of a stored file, is the folder a

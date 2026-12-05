@@ -88,6 +88,10 @@ func codeOf(err error) *Error {
 	if errors.As(err, &cov) {
 		return &Error{Code: "coverage", Msg: err.Error(), Details: cov.Coverage}
 	}
+	var nf *store.NotFoundError
+	if errors.As(err, &nf) && len(nf.Suggestions) > 0 {
+		return &Error{Code: "not_found", Msg: err.Error(), Details: nf.Suggestions}
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return &Error{Code: "not_found", Msg: err.Error()}
 	}

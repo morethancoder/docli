@@ -164,3 +164,24 @@ func TestArticleHeaderKeptAndPermalinksDropped(t *testing.T) {
 		}
 	}
 }
+
+// Apple's docs put <wbr> inside long symbol names: the page shows one word,
+// so the source text must count one word too (issue #8).
+func TestCoverageKeepsWbrWordsWhole(t *testing.T) {
+	const page = `<html><body><main><h1>CAShapeLayer</h1><p>` + "%s" + `</p>
+<p>Set <code>line<wbr>Dash<wbr>Pattern</code> and <a href="#x">Custom<wbr>String<wbr>Convertible</a>.</p>
+<p>See <span>CAShape<wbr>Layer<wbr>Line<wbr>Cap</span>.</p></main></body></html>`
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "wbr.html"), []byte(strings.Replace(page, "%s", strings.Repeat("Filler text so the page is not empty. ", 12), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := &config.Source{Name: "x", Render: "static", URL: "file://" + filepath.Join(dir, "wbr.html")}
+	src.Defaults()
+	res, err := parse.Load(context.Background(), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := Build(res.Doc, src); !p.Coverage.OK {
+		t.Fatalf("<wbr> split a word: %+v", p.Coverage)
+	}
+}

@@ -380,6 +380,7 @@ var inlineTags = map[string]bool{
 	"data": true, "dfn": true, "em": true, "i": true, "kbd": true, "mark": true, "q": true,
 	"s": true, "samp": true, "small": true, "span": true, "strong": true, "sub": true,
 	"sup": true, "time": true, "u": true, "var": true, "del": true, "ins": true,
+	"wbr": true, // a soft break inside one word ("line<wbr>Dash<wbr>Pattern")
 }
 
 // unescapeIntraword turns `chat\_id` back into `chat_id`. An underscore

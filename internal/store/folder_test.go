@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -416,5 +417,48 @@ func TestSearchTitlePhraseStemsAndPathCase(t *testing.T) {
 	hit, err := st.Find("talk", "pd")
 	if err != nil || hit.Origin != "Talk.md" {
 		t.Errorf("a path should match without regard to case: %+v (%v)", hit, err)
+	}
+}
+
+// A section's short title (the words before a bracket) finds it, and a miss
+// lists the file's sections so one retry is enough (issue #7).
+func TestFindShortTitleAndSuggest(t *testing.T) {
+	project := t.TempDir()
+	docs := filepath.Join(project, "docs")
+	writeDoc(t, docs, "deploy.md", "# Deploy\n\nIntro.\n\n"+section("Traps (each one was a real incident)", 150)+
+		section("Rollback steps", 150)+section("Trapdoor", 150))
+	st := Open(filepath.Join(project, ".docli"))
+	src := folderSource("pd")
+	if err := st.SaveConfig(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Reindex(src); err != nil {
+		t.Fatal(err)
+	}
+	for ref, source := range map[string]string{"deploy.md/Traps": "pd", "deploy/traps": "pd", "pd/deploy.md/Traps": "", "Traps": "pd"} {
+		h, err := st.Find(ref, source)
+		if err != nil || h.Title != "Traps (each one was a real incident)" {
+			t.Errorf("Find(%q) = %+v, %v", ref, h, err)
+		}
+	}
+	// "Trap" is not a whole word of either title: no guess, but a hint.
+	_, err := st.Find("deploy.md/Rollbak", "pd")
+	var nf *NotFoundError
+	if !errors.As(err, &nf) || !errors.Is(err, ErrNotFound) || len(nf.Suggestions) == 0 {
+		t.Fatalf("want a not-found with suggestions, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "did you mean") || !strings.Contains(err.Error(), "Rollback steps") {
+		t.Errorf("hint should name the file's sections: %v", err)
+	}
+	// The closest spelling comes first, not the first path in order:
+	// "rollback-steps" sorts before "trapdoor".
+	for ref, want := range map[string]string{"deploy.md/Trapdor": "Trapdoor", "Rolback stps": "Rollback steps"} {
+		_, err := st.Find(ref, "pd")
+		if !errors.As(err, &nf) || len(nf.Suggestions) == 0 || nf.Suggestions[0].Title != want {
+			t.Errorf("Find(%q): want %q suggested first, got %v", ref, want, err)
+		}
+	}
+	if _, err := st.Find("deploy.md/Trap", "pd"); !errors.As(err, &nf) {
+		t.Errorf("a half word must not match a title: %v", err)
 	}
 }
