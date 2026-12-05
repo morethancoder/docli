@@ -14,7 +14,7 @@ later `sync` and stale check reuses them. Change them in one of these ways:
 |---|---|---|
 | `name` | from the URL (a local file: its file name, or its folder for `index`/`README`) | folder under `.docli/`. Letters, digits, dashes. |
 | `url` | | `http(s)://` page or `file://` path. |
-| `format` | `auto` | `auto`, `html` or `markdown`. `auto` decides from the content type and the text. |
+| `format` | `auto` | `auto`, `html` or `markdown`. `auto` decides from the content type and the text; a `.md` or `.txt` URL that answers with a web page is refused as a missing file, and `html` reads it anyway. |
 | `render` | `auto` | `static` fetches the HTML. `browser` loads the page in headless Chrome, for docs built by JavaScript. `auto` tries static first and switches to the browser when the page has no real content. |
 | `selector` | | CSS selector of the content area (HTML). Without it, docli takes `main`/`article`, or the smallest block that holds nearly all the headings. |
 | `drop` | | CSS selectors removed before parsing (menus, footers, banners). |
